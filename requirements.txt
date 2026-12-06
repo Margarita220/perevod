@@ -1,5 +1,5 @@
-translators
-openpyxl
 fastapi
 uvicorn
+openai
 pypinyin
+edge-tts
