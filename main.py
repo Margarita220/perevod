@@ -1,3 +1,5 @@
+import edge_tts
+from fastapi.responses import Response
 import csv
 import os
 import re
@@ -7,11 +9,11 @@ from pydantic import BaseModel
 from pypinyin import pinyin, Style
 from openai import OpenAI
 
-API_KEY = "sk-hX074olMgERSy3A4XFVF87o290CYlRrI"
-BASE_URL = "https://proxyapi.ru"
-MODEL_NAME = "deepseek-chat"
+API_KEY = "sk-hXO74olMgERSy3A4XFVF87o290CYlRrI"
+BASE_URL = "https://api." + "proxyapi.ru/openai/v1"
+MODEL_NAME = "gpt-4o-mini"
 
-client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
+client = OpenAI(api_key=API_KEY, base_url=BASE_URL, timeout=12.0, max_retries=0)
 app = FastAPI()
 
 SIMPLE_RU_TO_CN = {
@@ -48,7 +50,7 @@ def get_pinyin(chinese_text: str) -> str:
     if not re.search(r'[\u4e00-\u9fff]', chinese_text):
         return ""
     py_list = pinyin(chinese_text, style=Style.TONE)
-    return " ".join([item for item in py_list]).strip()
+    return " ".join([next(iter(item)) for item in py_list]).strip()
 
 
 def load_dictionary_pairs():
@@ -69,8 +71,9 @@ def load_dictionary_pairs():
                     else:
                         parts = next(csv.reader([line]))
                     if len(parts) >= 2:
-                        cn_val = parts.strip()
-                        ru_val = parts.strip()
+                        it = iter(parts)
+                        cn_val = next(it).strip()
+                        ru_val = next(it).strip()
                         if not cn_val or not ru_val:
                             continue
                         if cn_val.lower() in skip_headers or ru_val.lower() in skip_headers:
@@ -79,6 +82,8 @@ def load_dictionary_pairs():
         except Exception as e:
             print(f"Ошибка чтения CSV: {e}")
     return pairs
+
+
 def hybrid_translate(text: str, direction: str) -> str:
     cleaned_text = text.strip()
     if not cleaned_text:
@@ -114,6 +119,7 @@ def hybrid_translate(text: str, direction: str) -> str:
             "Обязательно используй термины из словаря ниже, если они встречаются в тексте (включая вариант 水分 как 挤水份). "
             "Ставь термины из словаря в правильный русский падеж, род и число, чтобы предложение звучало идеально. "
             "Не добавляй пояснения в скобках внутрь связного текста — бери только сам термин до скобок или первого слэша. "
+            "Никогда не оставляй китайские иероглифы в русском переводе — переводи абсолютно все слова на русский язык. "
             "Выводи ТОЛЬКО готовый русский перевод без комментариев и без пиньиня.\n\n"
             f"Словарь терминов:\n{dict_text}"
         )
@@ -127,7 +133,7 @@ def hybrid_translate(text: str, direction: str) -> str:
                 ],
                 temperature=0.2,
             )
-            return response.choices.message.content.strip()
+            return next(iter(response.choices)).message.content.strip()
         except Exception as e:
             return f"Ошибка API: {e}"
 
@@ -138,7 +144,7 @@ def hybrid_translate(text: str, direction: str) -> str:
             return f"{cn_res}\n({py})"
 
         for cn_term, ru_full in pairs:
-            ru_short = ru_full.split("(").split("/").strip().lower()
+            ru_short = next(iter(next(iter(ru_full.split("("))).split("/"))).strip().lower()
             if match_clean == ru_short:
                 return f"{cn_term}\n({get_pinyin(cn_term)})"
 
@@ -146,7 +152,7 @@ def hybrid_translate(text: str, direction: str) -> str:
         system_prompt = (
             "Ты профессиональный переводчик с русского языка на деловой и разговорный китайский язык (упрощенные иероглифы). "
             "Обязательно используй термины из словаря ниже, если они подходят по смыслу. "
-            "Переводи естественно, простые фразы переводи просто. "
+            "Переводи естественно, простые фразы переводи просто. Внимательно сохраняй все вопросы из оригинала (например, как дела = строго 你好吗？), никогда не превращай вопрос в ответ-утверждение. "
             "Выводи ТОЛЬКО китайские иероглифы без пиньиня и без комментариев.\n\n"
             f"Словарь терминов:\n{dict_text}"
         )
@@ -160,11 +166,13 @@ def hybrid_translate(text: str, direction: str) -> str:
                 ],
                 temperature=0.2,
             )
-            cn_translation = response.choices.message.content.strip()
+            cn_translation = next(iter(response.choices)).message.content.strip()
             py = get_pinyin(cn_translation)
             return f"{cn_translation}\n({py})" if py else cn_translation
         except Exception as e:
             return f"Ошибка API: {e}"
+
+
 HTML_PAGE = """<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -208,7 +216,11 @@ HTML_PAGE = """<!DOCTYPE html>
   
   <div id="status" class="status"></div>
   <textarea id="outputField" readonly placeholder="Результат перевода..."></textarea>
-  <button id="copyBtn" class="copy-btn">📋 Скопировать перевод</button>
+  <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px;">
+    <button id="speakOrigBtn" class="copy-btn" style="margin-top:0;">🔊 Озвучить оригинал</button>
+    <button id="speakTransBtn" class="copy-btn" style="margin-top:0;">🔊 Озвучить перевод</button>
+    <button id="copyBtn" class="copy-btn" style="margin-top:0;">📋 Скопировать</button>
+  </div>
 </div>
 
 <script>
@@ -223,7 +235,44 @@ const counter = document.getElementById("counter");
 const transBtn = document.getElementById("transBtn");
 const micBtn = document.getElementById("micBtn");
 const copyBtn = document.getElementById("copyBtn");
+const speakOrigBtn = document.getElementById("speakOrigBtn");
+const speakTransBtn = document.getElementById("speakTransBtn");
 const statusEl = document.getElementById("status");
+
+window._currentAudio = null;
+function speakText(text, lang) {
+  if (!text) return;
+  if (window._currentAudio) {
+    window._currentAudio.pause();
+    window._currentAudio = null;
+  }
+  if (window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+  }
+  const cleanText = text.split("(").at(0).trim();
+  if (!cleanText) return;
+  if (lang.startsWith("zh")) {
+    const url = "/tts?text=" + encodeURIComponent(cleanText) + "&lang=" + encodeURIComponent(lang);
+    const audio = new Audio(url);
+    window._currentAudio = audio;
+    audio.play().catch(e => console.error(e));
+  } else if (window.speechSynthesis) {
+    const utter = new SpeechSynthesisUtterance(cleanText);
+    utter.lang = "ru-RU";
+    utter.rate = 0.95;
+    window.speechSynthesis.speak(utter);
+  }
+}
+
+speakOrigBtn.addEventListener("click", () => {
+  const lang = (direction === "CN ⇄ RU") ? "zh-CN" : "ru-RU";
+  speakText(inputField.value, lang);
+});
+
+speakTransBtn.addEventListener("click", () => {
+  const lang = (direction === "CN ⇄ RU") ? "ru-RU" : "zh-CN";
+  speakText(outputField.value, lang);
+});
 
 inputField.addEventListener("input", () => {
   counter.textContent = inputField.value.length + "/3000";
@@ -260,17 +309,18 @@ async function doTranslate() {
     return;
   }
   outputField.value = "Перевод...";
-  try {
-    const res = await fetch("/translate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text, direction: direction })
-    });
-    const data = await res.json();
-    outputField.value = data.translation;
-  } catch (e) {
-    outputField.value = "Ошибка соединения с сервером.";
+  const url = "/translate?text=" + encodeURIComponent(text) + "&direction=" + encodeURIComponent(direction);
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      outputField.value = data.translation;
+      return;
+    } catch (e) {
+      await new Promise(r => setTimeout(r, 700));
+    }
   }
+  outputField.value = "Ошибка соединения с сервером.";
 }
 
 transBtn.addEventListener("click", doTranslate);
@@ -323,7 +373,7 @@ micBtn.addEventListener("click", () => {
     if (inputField.value.trim()) {
       statusEl.textContent = "✅ Речь распознана!";
       statusEl.style.color = "#2e7d32";
-      doTranslate();
+      setTimeout(doTranslate, 500);
     } else {
       statusEl.textContent = "Ничего не распознано. Попробуйте еще раз.";
       statusEl.style.color = "#666";
@@ -348,8 +398,33 @@ async def index():
     return HTML_PAGE
 
 
+@app.get("/tts")
+async def tts_endpoint(text: str, lang: str):
+    clean = text.split("(").pop(0).strip() if "(" in text else text.strip()
+    if not clean:
+        return Response(content=b"", media_type="audio/mpeg")
+    voices = ["zh-CN-XiaoxiaoNeural"] if lang.startswith("zh") else ["ru-RU-DariyaNeural", "ru-RU-DmitryNeural", "ru-RU-SvetlanaNeural"]
+    for voice in voices:
+        try:
+            communicate = edge_tts.Communicate(clean, voice)
+            audio_bytes = bytearray()
+            async for chunk in communicate.stream():
+                if chunk.get("type") == "audio":
+                    audio_bytes.extend(chunk.get("data"))
+            if audio_bytes:
+                return Response(content=bytes(audio_bytes), media_type="audio/mpeg")
+        except Exception:
+            continue
+    return Response(content=b"", media_type="audio/mpeg")
+
+@app.get("/translate")
+async def translate_get(text: str, direction: str):
+    result = hybrid_translate(text, direction)
+    return {"translation": result}
+
+
 @app.post("/translate")
-async def translate(req: TranslateRequest):
+async def translate_post(req: TranslateRequest):
     result = hybrid_translate(req.text, req.direction)
     return {"translation": result}
 
