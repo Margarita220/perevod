@@ -535,10 +535,9 @@ class TranslateRequest(BaseModel):
     direction: str
     pro_key: str = ""
 
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def index():
     return FULL_HTML
-
 import zlib
 import struct
 
