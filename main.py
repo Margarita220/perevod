@@ -182,7 +182,6 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
         except Exception as e:
             return f"Ошибка API: {e}"
 REVIEWS_URL = "https://disk." + "yandex.ru/i/urd6oP05FFBKiQ"
-FORM_ACTION = "https://formsubmit." + "co/volkova.margo201@gmail.com"
 
 HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="ru">
@@ -220,6 +219,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .tariff-price { color: rgb(21, 101, 192); }
   .tariff-desc { font-size: 13px; color: rgb(68, 68, 68); line-height: 1.45; }
   .guide-box { text-align: left; background: rgb(255, 251, 230); border: 1px solid rgb(255, 229, 143); border-radius: 14px; padding: 14px; margin: 14px 0; font-size: 13px; color: rgb(51, 51, 51); line-height: 1.5; }
+  .template-box { text-align: left; background: rgb(248, 249, 250); border: 1.5px dashed rgb(180, 190, 200); border-radius: 12px; padding: 12px; margin-top: 8px; font-size: 13px; color: rgb(34, 34, 34); line-height: 1.5; white-space: pre-line; }
   .status { font-size: 13px; min-height: 20px; margin-bottom: 10px; color: rgb(85, 85, 85); }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,82,82,0.6); } 70% { box-shadow: 0 0 0 14px rgba(255,82,82,0); } 100% { box-shadow: 0 0 0 0 rgba(255,82,82,0); } }
 </style>
@@ -262,7 +262,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <div class="tariff-card">
       <div class="tariff-title"><span>Тариф «Бизнес»</span><span class="tariff-price">4 900 ₽/мес</span></div>
-      <div class="tariff-desc">Для менеджеров ВЭД и логистов. Перевод без ограничения объема + подключение вашего личного Excel/CSV-словаря с номенклатурой товаров компании.</div>
+      <div class="tariff-desc">Для менеджеров ВЭД и логистов. Перевод без ограничения объема + подключение вашего личного CSV-словаря с номенклатурой товаров компании.</div>
     </div>
 
     <div class="tariff-card">
@@ -272,19 +272,22 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <div class="guide-box">
       <b>Инструкция по подключению услуги:</b><br>
-      1. Заполните форму заявки ниже (укажите компанию и удобный контакт).<br>
-      2. Пришлите ваш Excel/CSV-файл с терминами на почту <b>volkova.margo201@gmail.com</b>.<br>
-      3. После подключения вы получите персональный <b>PRO-ключ</b>, который снимает лимит знаков и активирует ваш словарь.
+      1. Скопируйте шаблон заявки ниже и отправьте на почту <b>volkova.margo201@gmail.com</b>.<br>
+      2. Прикрепите к письму ваш <b>CSV-файл</b> с терминами компании.<br>
+      3. В ответном письме вы получите персональный <b>PRO-ключ</b>, который снимает лимит знаков и активирует ваш словарь.
     </div>
 
-    <form action="PUT_FORM_HERE" method="POST" target="_blank" style="text-align:left; margin-top:12px;">
-      <input type="hidden" name="_subject" value="Новая заявка на ИИ-переводчик!">
-      <input type="hidden" name="_captcha" value="false">
-      <input type="text" name="Имя_или_компания" required placeholder="Ваше имя или название компании" style="margin-bottom:8px;">
-      <input type="text" name="Контакт" required placeholder="Ваш Telegram (@username) или телефон" style="margin-bottom:8px;">
-      <input type="text" name="Тариф" placeholder="Интересующий тариф (Бизнес / Корпоративный)">
-      <button type="submit" class="primary-btn">Отправить заявку</button>
-    </form>
+    <div class="tariff-card">
+      <div class="tariff-title"><span>Почта для заявок:</span></div>
+      <div style="font-size:15px; font-weight:700; color:rgb(21, 101, 192); margin-bottom:10px; user-select:all;">volkova.margo201@gmail.com</div>
+      <div style="font-size:13px; font-weight:600; color:rgb(68, 68, 68);">Шаблон письма:</div>
+      <div id="orderTemplate" class="template-box">Тема: Заявка на ИИ-переводчик
+1. Имя / Компания:
+2. Контакт для связи (Telegram / телефон):
+3. Выбранный тариф (Бизнес / Корпоративный):
+(Прикрепите CSV-словарь при наличии)</div>
+      <button type="button" id="copyOrderBtn" class="primary-btn" onclick="navigator.clipboard.writeText('Почта: volkova.margo201@gmail.com\n\n' + document.getElementById('orderTemplate').innerText); this.textContent='✅ Почта и шаблон скопированы!'; setTimeout(() => { this.textContent='📋 Скопировать почту и шаблон'; }, 2000);">📋 Скопировать почту и шаблон</button>
+    </div>
   </div>
 
   <div id="tab-pro" class="tab-content">
@@ -311,7 +314,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </div>
 """
 
-HTML_PAGE = HTML_TEMPLATE.replace("PUT_FORM_HERE", FORM_ACTION).replace("PUT_REVIEWS_HERE", REVIEWS_URL)
+HTML_PAGE = HTML_TEMPLATE.replace("PUT_REVIEWS_HERE", REVIEWS_URL)
 HTML_SCRIPT = """<script>
 let direction = "CN ⇄ RU";
 let isRecording = false;
