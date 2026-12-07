@@ -544,9 +544,19 @@ import struct
 
 def make_png(size: int) -> bytes:
     raw = bytearray()
-    for _ in range(size):
+    c1, c2 = int(size * 0.28), int(size * 0.72)
+    t = max(2, size // 16)
+    for y in range(size):
         raw.append(0)
-        raw.extend(b"\x19\x76\xd2\xff" * size)
+        for x in range(size):
+            in_box = (c1 <= x <= c2 and c1 <= y <= c2) and (
+                x < c1 + t or x > c2 - t or y < c1 + t or y > c2 - t or abs(y - size // 2) < t // 2
+            )
+            in_line = (abs(x - size // 2) < t // 2 and int(size * 0.2) <= y <= int(size * 0.8))
+            if in_box or in_line:
+                raw.extend(b"\xff\xff\xff\xff")
+            else:
+                raw.extend(b"\x19\x76\xd2\xff")
     def chunk(tag: bytes, data: bytes) -> bytes:
         return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
     ihdr = struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)
