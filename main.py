@@ -49,13 +49,11 @@ SIMPLE_CN_TO_RU = {
     "好的": "Хорошо.",
 }
 
-
 def get_pinyin(chinese_text: str) -> str:
     if not re.search(r'[\u4e00-\u9fff]', chinese_text):
         return ""
     py_list = pinyin(chinese_text, style=Style.TONE)
     return " ".join([next(iter(item)) for item in py_list]).strip()
-
 
 def load_dictionary_pairs(filename: str = "dictionary.csv"):
     pairs = []
@@ -88,7 +86,6 @@ def load_dictionary_pairs(filename: str = "dictionary.csv"):
         except Exception as e:
             print(f"Ошибка чтения CSV: {e}")
     return pairs
-
 
 def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
     cleaned_text = text.strip()
@@ -184,44 +181,47 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
             return f"{cn_translation}\n({py})" if py else cn_translation
         except Exception as e:
             return f"Ошибка API: {e}"
-HTML_PAGE = """<!DOCTYPE html>
+REVIEWS_URL = "https://disk." + "yandex.ru/i/urd6oP05FFBKiQ"
+FORM_ACTION = "https://formsubmit." + "co/volkova.margo201@gmail.com"
+
+HTML_PAGE = f"""<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Маргарита Переводчик ИИП</title>
 <style>
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-  body { margin: 0; padding: 14px; background: rgb(245, 247, 250); display: flex; justify-content: center; }
-  .container { width: 100%; max-width: 500px; background: rgb(255, 255, 255); padding: 20px 18px; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.06); text-align: center; }
-  h1 { font-size: 21px; margin: 0 0 14px; color: rgb(17, 17, 17); }
-  .tabs { display: flex; gap: 6px; margin-bottom: 18px; background: rgb(241, 243, 245); padding: 5px; border-radius: 14px; flex-wrap: wrap; }
-  .tab-btn { flex: 1; min-width: 22%; border: none; background: transparent; padding: 8px 6px; border-radius: 10px; font-size: 13px; font-weight: 600; color: rgb(85, 85, 85); cursor: pointer; transition: 0.2s; }
-  .tab-btn.active { background: rgb(255, 255, 255); color: rgb(21, 101, 192); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-  .tab-content { display: none; text-align: center; }
-  .tab-content.active { display: block; }
-  .dir-btn { background: rgb(227, 242, 253); color: rgb(21, 101, 192); border: none; padding: 10px 20px; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer; margin-bottom: 16px; transition: 0.2s; }
-  .dir-btn:active { transform: scale(0.97); }
-  textarea, input[type="text"], input[type="email"] { width: 100%; padding: 13px; border: 1.5px solid rgb(208, 215, 222); border-radius: 14px; font-size: 15px; outline: none; transition: border 0.2s; }
-  textarea { height: 130px; resize: none; font-size: 16px; }
-  textarea:focus, input:focus { border-color: rgb(25, 118, 210); }
-  textarea[readonly] { background: rgb(248, 249, 250); color: rgb(34, 34, 34); }
-  .counter { text-align: right; font-size: 12px; color: rgb(136, 136, 136); margin: 4px 0 12px; }
-  .actions { display: flex; justify-content: center; align-items: center; gap: 18px; margin-bottom: 12px; }
-  .trans-btn { background: rgb(255, 238, 88); color: rgb(0, 0, 0); border: none; padding: 14px 28px; border-radius: 24px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
-  .trans-btn:active { transform: scale(0.97); }
-  .mic-btn { width: 56px; height: 56px; border-radius: 50%; border: none; background: rgb(255, 82, 82); color: rgb(255, 255, 255); font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(255,82,82,0.35); transition: 0.2s; }
-  .mic-btn.recording { background: rgb(33, 33, 33); animation: pulse 1.2s infinite; }
-  .copy-btn { background: rgb(241, 243, 244); color: rgb(51, 51, 51); border: none; padding: 10px 16px; border-radius: 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; }
-  .copy-btn:active { transform: scale(0.97); }
-  .primary-btn { width: 100%; background: rgb(25, 118, 210); color: rgb(255, 255, 255); border: none; padding: 13px; border-radius: 14px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }
-  .tariff-card { text-align: left; border: 1.5px solid rgb(225, 232, 237); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: rgb(250, 252, 255); }
-  .tariff-title { font-size: 16px; font-weight: 700; color: rgb(17, 17, 17); margin-bottom: 4px; display: flex; justify-content: space-between; }
-  .tariff-price { color: rgb(21, 101, 192); }
-  .tariff-desc { font-size: 13px; color: rgb(68, 68, 68); line-height: 1.45; }
-  .guide-box { text-align: left; background: rgb(255, 251, 230); border: 1px solid rgb(255, 229, 143); border-radius: 14px; padding: 14px; margin: 14px 0; font-size: 13px; color: rgb(51, 51, 51); line-height: 1.5; }
-  .status { font-size: 13px; min-height: 20px; margin-bottom: 10px; color: rgb(85, 85, 85); }
-  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,82,82,0.6); } 70% { box-shadow: 0 0 0 14px rgba(255,82,82,0); } 100% { box-shadow: 0 0 0 0 rgba(255,82,82,0); } }
+  * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }}
+  body {{ margin: 0; padding: 14px; background: rgb(245, 247, 250); display: flex; justify-content: center; }}
+  .container {{ width: 100%; max-width: 500px; background: rgb(255, 255, 255); padding: 20px 18px; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.06); text-align: center; }}
+  h1 {{ font-size: 21px; margin: 0 0 14px; color: rgb(17, 17, 17); }}
+  .tabs {{ display: flex; gap: 6px; margin-bottom: 18px; background: rgb(241, 243, 245); padding: 5px; border-radius: 14px; flex-wrap: wrap; }}
+  .tab-btn {{ flex: 1; min-width: 22%; border: none; background: transparent; padding: 8px 6px; border-radius: 10px; font-size: 13px; font-weight: 600; color: rgb(85, 85, 85); cursor: pointer; transition: 0.2s; }}
+  .tab-btn.active {{ background: rgb(255, 255, 255); color: rgb(21, 101, 192); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }}
+  .tab-content {{ display: none; text-align: center; }}
+  .tab-content.active {{ display: block; }}
+  .dir-btn {{ background: rgb(227, 242, 253); color: rgb(21, 101, 192); border: none; padding: 10px 20px; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer; margin-bottom: 16px; transition: 0.2s; }}
+  .dir-btn:active {{ transform: scale(0.97); }}
+  textarea, input[type="text"] {{ width: 100%; padding: 13px; border: 1.5px solid rgb(208, 215, 222); border-radius: 14px; font-size: 15px; outline: none; transition: border 0.2s; }}
+  textarea {{ height: 130px; resize: none; font-size: 16px; }}
+  textarea:focus, input:focus {{ border-color: rgb(25, 118, 210); }}
+  textarea[readonly] {{ background: rgb(248, 249, 250); color: rgb(34, 34, 34); }}
+  .counter {{ text-align: right; font-size: 12px; color: rgb(136, 136, 136); margin: 4px 0 12px; }}
+  .actions {{ display: flex; justify-content: center; align-items: center; gap: 18px; margin-bottom: 12px; }}
+  .trans-btn {{ background: rgb(255, 238, 88); color: rgb(0, 0, 0); border: none; padding: 14px 28px; border-radius: 24px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }}
+  .trans-btn:active {{ transform: scale(0.97); }}
+  .mic-btn {{ width: 56px; height: 56px; border-radius: 50%; border: none; background: rgb(255, 82, 82); color: rgb(255, 255, 255); font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(255,82,82,0.35); transition: 0.2s; }}
+  .mic-btn.recording {{ background: rgb(33, 33, 33); animation: pulse 1.2s infinite; }}
+  .copy-btn {{ background: rgb(241, 243, 244); color: rgb(51, 51, 51); border: none; padding: 10px 16px; border-radius: 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; }}
+  .copy-btn:active {{ transform: scale(0.97); }}
+  .primary-btn {{ width: 100%; background: rgb(25, 118, 210); color: rgb(255, 255, 255); border: none; padding: 13px; border-radius: 14px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }}
+  .tariff-card {{ text-align: left; border: 1.5px solid rgb(225, 232, 237); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: rgb(250, 252, 255); }}
+  .tariff-title {{ font-size: 16px; font-weight: 700; color: rgb(17, 17, 17); margin-bottom: 4px; display: flex; justify-content: space-between; }}
+  .tariff-price {{ color: rgb(21, 101, 192); }}
+  .tariff-desc {{ font-size: 13px; color: rgb(68, 68, 68); line-height: 1.45; }}
+  .guide-box {{ text-align: left; background: rgb(255, 251, 230); border: 1px solid rgb(255, 229, 143); border-radius: 14px; padding: 14px; margin: 14px 0; font-size: 13px; color: rgb(51, 51, 51); line-height: 1.5; }}
+  .status {{ font-size: 13px; min-height: 20px; margin-bottom: 10px; color: rgb(85, 85, 85); }}
+  @keyframes pulse {{ 0% {{ box-shadow: 0 0 0 0 rgba(255,82,82,0.6); }} 70% {{ box-shadow: 0 0 0 14px rgba(255,82,82,0); }} 100% {{ box-shadow: 0 0 0 0 rgba(255,82,82,0); }} }}
 </style>
 </head>
 <body>
@@ -277,19 +277,21 @@ HTML_PAGE = """<!DOCTYPE html>
       3. После подключения вы получите персональный <b>PRO-ключ</b>, который снимает лимит знаков и активирует ваш словарь.
     </div>
 
-    <div style="text-align:left; margin-top:12px;">
-      <input type="text" id="reqName" placeholder="Ваше имя или название компании" style="margin-bottom:8px;">
-      <input type="text" id="reqContact" placeholder="Ваш Telegram (@username) или телефон" style="margin-bottom:8px;">
-      <input type="text" id="reqTariff" placeholder="Интересующий тариф (Бизнес / Корпоративный)">
-      <button class="primary-btn" onclick="sendOrder()">Отправить заявку</button>
-    </div>
+    <form action="{FORM_ACTION}" method="POST" target="_blank" style="text-align:left; margin-top:12px;">
+      <input type="hidden" name="_subject" value="Новая заявка на ИИ-переводчик!">
+      <input type="hidden" name="_captcha" value="false">
+      <input type="text" name="Имя_или_компания" required placeholder="Ваше имя или название компании" style="margin-bottom:8px;">
+      <input type="text" name="Контакт" required placeholder="Ваш Telegram (@username) или телефон" style="margin-bottom:8px;">
+      <input type="text" name="Тариф" placeholder="Интересующий тариф (Бизнес / Корпоративный)">
+      <button type="submit" class="primary-btn">Отправить заявку</button>
+    </form>
   </div>
 
   <div id="tab-pro" class="tab-content">
     <div class="tariff-card">
       <div class="tariff-title"><span>Активация персонального доступа</span></div>
       <div class="tariff-desc" style="margin-bottom:12px;">Введите ваш уникальный ключ доступа, чтобы снять лимит 3 000 символов и подключить индивидуальный словарь компании.</div>
-      <input type="text" id="proKeyInput" placeholder="Например: COMPANY-2026">
+      <input type="text" id="proKeyInput" placeholder="Например: DEMO-PRO-2026">
       <button class="primary-btn" onclick="saveProKey()">Активировать ключ</button>
       <div id="proStatus" class="status" style="margin-top:10px; font-weight:600;"></div>
     </div>
@@ -301,8 +303,8 @@ HTML_PAGE = """<!DOCTYPE html>
       <div class="tariff-desc" style="margin-bottom:14px;">
         Переводчик прошел тестирование в реальных рабочих задачах специалистов по закупкам (REDMOND), врачей, регионоведов и туристов в КНР.
       </div>
-      <a href="https://yandex.ru" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-        <button class="primary-btn" style="background:rgb(46, 125, 50);">Открыть презентацию с отзывами (Яндекс Диск)</button>
+      <a href="{REVIEWS_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+        <button type="button" class="primary-btn" style="background:rgb(46, 125, 50);">Открыть презентацию с отзывами (Яндекс Диск)</button>
       </a>
     </div>
   </div>
@@ -325,219 +327,203 @@ const statusEl = document.getElementById("status");
 const proKeyInput = document.getElementById("proKeyInput");
 const proStatus = document.getElementById("proStatus");
 
-function openTab(tabId, btnEl) {
+function openTab(tabId, btnEl) {{
   document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
   document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
   document.getElementById(tabId).classList.add("active");
   btnEl.classList.add("active");
-}
+}}
 
-function updateCharLimit() {
+function updateCharLimit() {{
   const savedKey = localStorage.getItem("margarita_pro_key") || "";
-  if (savedKey) {
+  if (savedKey) {{
     inputField.removeAttribute("maxlength");
     counter.textContent = inputField.value.length + " (PRO без лимита)";
     proStatus.textContent = "Активен ключ: " + savedKey;
     proStatus.style.color = "rgb(46, 125, 50)";
-  } else {
+  }} else {{
     inputField.setAttribute("maxlength", "3000");
     counter.textContent = inputField.value.length + "/3000";
     proStatus.textContent = "Сейчас используется бесплатный тариф (до 3000 знаков).";
     proStatus.style.color = "rgb(85, 85, 85)";
-  }
-}
+  }}
+}}
 
-window.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", () => {{
   const savedKey = localStorage.getItem("margarita_pro_key") || "";
-  if (savedKey) {
+  if (savedKey) {{
     proKeyInput.value = savedKey;
-  }
+  }}
   updateCharLimit();
-});
+}});
 
-function saveProKey() {
+function saveProKey() {{
   const val = proKeyInput.value.trim();
-  if (val) {
+  if (val) {{
     localStorage.setItem("margarita_pro_key", val);
-  } else {
+  }} else {{
     localStorage.removeItem("margarita_pro_key");
-  }
+  }}
   updateCharLimit();
-}
-
-function sendOrder() {
-  const name = document.getElementById("reqName").value.trim();
-  const contact = document.getElementById("reqContact").value.trim();
-  const tariff = document.getElementById("reqTariff").value.trim() || "Бизнес";
-  if (!name || !contact) {
-    alert("Пожалуйста, укажите ваше имя и контакт для связи.");
-    return;
-  }
-  const subject = encodeURIComponent("Заявка на ИИ-переводчик (" + tariff + ")");
-  const body = encodeURIComponent("Имя / Компания: " + name + "\\nКонтакт для связи: " + contact + "\\nВыбранный тариф: " + tariff + "\\n\\nПрошу связаться для подключения персонального словаря.");
-  window.location.href = "mailto:volkova.margo201@https://gmail.com" + subject + "&body=" + body;
-}
+}}
 
 window._currentAudio = null;
-function speakText(text, lang) {
+function speakText(text, lang) {{
   if (!text) return;
-  if (window._currentAudio) {
+  if (window._currentAudio) {{
     window._currentAudio.pause();
     window._currentAudio = null;
-  }
-  if (window.speechSynthesis) {
+  }}
+  if (window.speechSynthesis) {{
     window.speechSynthesis.cancel();
-  }
+  }}
   const cleanText = text.split("(").at(0).trim();
   if (!cleanText) return;
-  if (lang.startsWith("zh")) {
+  if (lang.startsWith("zh")) {{
     const url = "/tts?text=" + encodeURIComponent(cleanText) + "&lang=" + encodeURIComponent(lang);
     const audio = new Audio(url);
     window._currentAudio = audio;
     audio.play().catch(e => console.error(e));
-  } else if (window.speechSynthesis) {
+  }} else if (window.speechSynthesis) {{
     const utter = new SpeechSynthesisUtterance(cleanText);
     utter.lang = "ru-RU";
     utter.rate = 0.95;
     window.speechSynthesis.speak(utter);
-  }
-}
+  }}
+}}
 
-speakOrigBtn.addEventListener("click", () => {
+speakOrigBtn.addEventListener("click", () => {{
   const lang = (direction === "CN ⇄ RU") ? "zh-CN" : "ru-RU";
   speakText(inputField.value, lang);
-});
+}});
 
-speakTransBtn.addEventListener("click", () => {
+speakTransBtn.addEventListener("click", () => {{
   const lang = (direction === "CN ⇄ RU") ? "ru-RU" : "zh-CN";
   speakText(outputField.value, lang);
-});
+}});
 
-inputField.addEventListener("input", () => {
+inputField.addEventListener("input", () => {{
   updateCharLimit();
-});
+}});
 
-copyBtn.addEventListener("click", () => {
+copyBtn.addEventListener("click", () => {{
   if (!outputField.value) return;
   navigator.clipboard.writeText(outputField.value);
   const oldText = copyBtn.textContent;
   copyBtn.textContent = "✅ Скопировано!";
-  setTimeout(() => { copyBtn.textContent = oldText; }, 1500);
-});
+  setTimeout(() => {{ copyBtn.textContent = oldText; }}, 1500);
+}});
 
-dirBtn.addEventListener("click", () => {
-  if (direction === "CN ⇄ RU") {
+dirBtn.addEventListener("click", () => {{
+  if (direction === "CN ⇄ RU") {{
     direction = "RU ⇄ CN";
     dirBtn.textContent = "⇄ Русский ⇄ Китайский";
     inputField.placeholder = "Введите русский текст...";
-  } else {
+  }} else {{
     direction = "CN ⇄ RU";
     dirBtn.textContent = "⇄ Китайский ⇄ Русский";
     inputField.placeholder = "Введите китайский текст...";
-  }
+  }}
   inputField.value = "";
   outputField.value = "";
   statusEl.textContent = "";
   updateCharLimit();
-});
+}});
 
-async function doTranslate() {
+async function doTranslate() {{
   const text = inputField.value.trim();
-  if (!text) {
+  if (!text) {{
     outputField.value = "";
     return;
-  }
+  }}
   outputField.value = "Перевод...";
   const proKey = localStorage.getItem("margarita_pro_key") || "";
   const url = "/translate?text=" + encodeURIComponent(text) + "&direction=" + encodeURIComponent(direction) + "&pro_key=" + encodeURIComponent(proKey);
-  for (let i = 0; i < 3; i++) {
-    try {
+  for (let i = 0; i < 3; i++) {{
+    try {{
       const res = await fetch(url);
       const data = await res.json();
       outputField.value = data.translation;
       return;
-    } catch (e) {
+    }} catch (e) {{
       await new Promise(r => setTimeout(r, 700));
-    }
-  }
+    }}
+  }}
   outputField.value = "Ошибка соединения с сервером.";
-}
+}}
 
 transBtn.addEventListener("click", doTranslate);
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-micBtn.addEventListener("click", () => {
-  if (!SpeechRecognition) {
+micBtn.addEventListener("click", () => {{
+  if (!SpeechRecognition) {{
     statusEl.textContent = "❌ Ваш браузер не поддерживает голосовой ввод.";
     statusEl.style.color = "rgb(211, 47, 47)";
     return;
-  }
+  }}
 
-  if (isRecording && recognition) {
+  if (isRecording && recognition) {{
     recognition.stop();
     return;
-  }
+  }}
 
   recognition = new SpeechRecognition();
   recognition.lang = (direction === "CN ⇄ RU") ? "zh-CN" : "ru-RU";
   recognition.interimResults = true;
   recognition.continuous = false;
 
-  recognition.onstart = () => {
+  recognition.onstart = () => {{
     isRecording = true;
     micBtn.classList.add("recording");
     micBtn.textContent = "⏹";
     statusEl.textContent = "🔴 Говорите сейчас...";
     statusEl.style.color = "rgb(211, 47, 47)";
-  };
+  }};
 
-  recognition.onresult = (event) => {
+  recognition.onresult = (event) => {{
     let transcript = "";
-    for (let i = 0; i < event.results.length; i++) {
+    for (let i = 0; i < event.results.length; i++) {{
       transcript += event.results.item(i).item(0).transcript;
-    }
+    }}
     inputField.value = transcript;
     updateCharLimit();
-  };
+  }};
 
-  recognition.onerror = (event) => {
+  recognition.onerror = (event) => {{
     statusEl.textContent = "⚠️ Ошибка микрофона: " + event.error;
     statusEl.style.color = "rgb(230, 81, 0)";
-  };
+  }};
 
-  recognition.onend = () => {
+  recognition.onend = () => {{
     isRecording = false;
     micBtn.classList.remove("recording");
     micBtn.textContent = "🎤";
-    if (inputField.value.trim()) {
+    if (inputField.value.trim()) {{
       statusEl.textContent = "✅ Речь распознана!";
       statusEl.style.color = "rgb(46, 125, 50)";
       setTimeout(doTranslate, 500);
-    } else {
+    }} else {{
       statusEl.textContent = "Ничего не распознано. Попробуйте еще раз.";
       statusEl.style.color = "rgb(102, 102, 102)";
-    }
-  };
+    }}
+  }};
 
   recognition.start();
-});
+}});
 </script>
 </body>
 </html>
 """
-
 
 class TranslateRequest(BaseModel):
     text: str
     direction: str
     pro_key: str = ""
 
-
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return HTML_PAGE
-
 
 @app.get("/tts")
 async def tts_endpoint(text: str, lang: str):
@@ -558,18 +544,15 @@ async def tts_endpoint(text: str, lang: str):
             continue
     return Response(content=b"", media_type="audio/mpeg")
 
-
 @app.get("/translate")
 async def translate_get(text: str, direction: str, pro_key: str = ""):
     result = hybrid_translate(text, direction, pro_key)
     return {"translation": result}
 
-
 @app.post("/translate")
 async def translate_post(req: TranslateRequest):
     result = hybrid_translate(req.text, req.direction, req.pro_key)
     return {"translation": result}
-
 
 if __name__ == "__main__":
     import uvicorn
