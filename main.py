@@ -189,6 +189,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Маргарита Переводчик ИИП</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1976d2">
 <style>
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
   body { margin: 0; padding: 14px; background: rgb(245, 247, 250); display: flex; justify-content: center; }
@@ -517,6 +519,10 @@ micBtn.addEventListener("click", () => {
 
   recognition.start();
 });
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js");
+}
 </script>
 </body>
 </html>
@@ -532,6 +538,37 @@ class TranslateRequest(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return FULL_HTML
+
+@app.get("/manifest.json")
+async def manifest():
+    return {
+        "name": "Маргарита Переводчик ИИП",
+        "short_name": "Переводчик ИИ",
+        "description": "Кастомный ИИ-переводчик китайского и русского языков с голосовым вводом и словарем ВЭД",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#ffffff",
+        "theme_color": "#1976d2",
+        "icons": [
+            {
+                "src": "/icon.svg",
+                "sizes": "any",
+                "type": "image/svg+xml",
+                "purpose": "any maskable"
+            }
+        ]
+    }
+
+@app.get("/icon.svg")
+async def icon_svg():
+    svg_ns = "http://www." + "w3.org/2000/svg"
+    svg = f'<svg xmlns="{svg_ns}" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#1976d2"/><text x="256" y="330" font-size="240" font-family="sans-serif" font-weight="bold" fill="#ffffff" text-anchor="middle">译</text></svg>'
+    return Response(content=svg, media_type="image/svg+xml")
+
+@app.get("/sw.js")
+async def service_worker():
+    js = "self.addEventListener('fetch', function(event) {});"
+    return Response(content=js, media_type="application/javascript")
 
 @app.get("/tts")
 async def tts_endpoint(text: str, lang: str):
@@ -566,3 +603,4 @@ if __name__ == "__main__":
     import uvicorn
     PORT = int(os.environ.get("PORT", 8000))
     uvicorn.run(app, host="0.0.0.0", port=PORT)
+
