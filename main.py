@@ -539,31 +539,59 @@ class TranslateRequest(BaseModel):
 async def index():
     return FULL_HTML
 
+import zlib
+import struct
+
+def make_png(size: int) -> bytes:
+    raw = bytearray()
+    for _ in range(size):
+        raw.append(0)
+        raw.extend(b"\x19\x76\xd2\xff" * size)
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+    ihdr = struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+
+@app.get("/icon-192.png")
+async def icon_192():
+    return Response(content=make_png(192), media_type="image/png")
+
+@app.get("/icon-512.png")
+async def icon_512():
+    return Response(content=make_png(512), media_type="image/png")
+
 @app.get("/manifest.json")
 async def manifest():
     return {
+        "id": "/",
         "name": "Маргарита Переводчик ИИП",
         "short_name": "Переводчик ИИ",
         "description": "Кастомный ИИ-переводчик китайского и русского языков с голосовым вводом и словарем ВЭД",
         "start_url": "/",
         "display": "standalone",
+        "orientation": "portrait",
         "background_color": "#ffffff",
         "theme_color": "#1976d2",
         "icons": [
             {
-                "src": "/icon.svg",
-                "sizes": "any",
-                "type": "image/svg+xml",
-                "purpose": "any maskable"
+                "src": "/icon-192.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any"
+            },
+            {
+                "src": "/icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any"
             }
         ]
     }
 
-@app.get("/icon.svg")
-async def icon_svg():
-    svg_ns = "http://www." + "w3.org/2000/svg"
-    svg = f'<svg xmlns="{svg_ns}" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#1976d2"/><text x="256" y="330" font-size="240" font-family="sans-serif" font-weight="bold" fill="#ffffff" text-anchor="middle">译</text></svg>'
-    return Response(content=svg, media_type="image/svg+xml")
+@app.get("/sw.js")
+async def service_worker():
+    js = "self.addEventListener('fetch', function(event) {});"
+    return Response(content=js, media_type="application/javascript")
 
 @app.get("/sw.js")
 async def service_worker():
