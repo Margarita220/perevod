@@ -562,7 +562,7 @@ def make_png(size: int) -> bytes:
         return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
     ihdr = struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
-    
+
 @app.get("/icon-v3-192.png")
 async def icon_192():
     return Response(content=make_png(192), media_type="image/png")
@@ -570,7 +570,7 @@ async def icon_192():
 @app.get("/icon-v3-512.png")
 async def icon_512():
     return Response(content=make_png(512), media_type="image/png")
-    
+
 @app.get("/manifest.json")
 async def manifest():
     return {
@@ -585,13 +585,13 @@ async def manifest():
         "theme_color": "#1976d2",
         "icons": [
             {
-                "src": "/icon-v2-192.png",
+                "src": "/icon-v3-192.png",
                 "sizes": "192x192",
                 "type": "image/png",
                 "purpose": "any"
             },
             {
-                "src": "/icon-v2-512.png",
+                "src": "/icon-v3-512.png",
                 "sizes": "512x512",
                 "type": "image/png",
                 "purpose": "any"
@@ -604,10 +604,20 @@ async def service_worker():
     js = "self.addEventListener('fetch', function(event) {});"
     return Response(content=js, media_type="application/javascript")
 
-@app.get("/sw.js")
-async def service_worker():
-    js = "self.addEventListener('fetch', function(event) {});"
-    return Response(content=js, media_type="application/javascript")
+@app.get("/.well-known/assetlinks.json")
+async def assetlinks():
+    return [
+        {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": "com.onrender.perevod_1.twa",
+                "sha256_cert_fingerprints": [
+                    "A9:93:4D:98:79:43:06:A9:B6:78:EB:69:A9:0B:1E:32:FF:5B:42:28:FB:8A:B3:7E:21:7F:83:72:67:D8:D1:5B"
+                ]
+            }
+        }
+    ]
 
 @app.get("/tts")
 async def tts_endpoint(text: str, lang: str):
