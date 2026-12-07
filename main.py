@@ -374,7 +374,7 @@ function sendOrder() {
     return;
   }
   const subject = encodeURIComponent("Заявка на ИИ-переводчик (" + tariff + ")");
-  const body = encodeURIComponent("Имя / Компания: " + name + "\nКонтакт для связи: " + contact + "\nВыбранный тариф: " + tariff + "\n\nПрошу связаться для подключения персонального словаря.");
+  const body = encodeURIComponent("Имя / Компания: " + name + "\\nКонтакт для связи: " + contact + "\\nВыбранный тариф: " + tariff + "\\n\\nПрошу связаться для подключения персонального словаря.");
   window.location.href = "mailto:volkova.margo201@https://gmail.com" + subject + "&body=" + body;
 }
 
