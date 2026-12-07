@@ -562,11 +562,11 @@ def make_png(size: int) -> bytes:
     ihdr = struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
 
-@app.get("/icon-192.png")
+@app.get("/icon-v2-192.png")
 async def icon_192():
     return Response(content=make_png(192), media_type="image/png")
 
-@app.get("/icon-512.png")
+@app.get("/icon-v2-512.png")
 async def icon_512():
     return Response(content=make_png(512), media_type="image/png")
 
@@ -584,13 +584,13 @@ async def manifest():
         "theme_color": "#1976d2",
         "icons": [
             {
-                "src": "/icon-192.png",
+                "src": "/icon-v2-192.png",
                 "sizes": "192x192",
                 "type": "image/png",
                 "purpose": "any"
             },
             {
-                "src": "/icon-512.png",
+                "src": "/icon-v2-512.png",
                 "sizes": "512x512",
                 "type": "image/png",
                 "purpose": "any"
