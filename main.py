@@ -9,9 +9,13 @@ from pydantic import BaseModel
 from pypinyin import pinyin, Style
 from openai import OpenAI
 
-API_KEY = "sk-hXO74olMgERSy3A4XFVF87o290CYlRrI"
+API_KEY = os.getenv("PROXY_API_KEY")
 BASE_URL = "https://api." + "proxyapi.ru/openai/v1"
 MODEL_NAME = "gpt-4o-mini"
+
+PRO_KEYS = {
+    "DEMO-PRO-2026": "dictionary.csv"
+}
 
 client = OpenAI(api_key=API_KEY, base_url=BASE_URL, timeout=12.0, max_retries=0)
 app = FastAPI()
@@ -53,11 +57,13 @@ def get_pinyin(chinese_text: str) -> str:
     return " ".join([next(iter(item)) for item in py_list]).strip()
 
 
-def load_dictionary_pairs():
+def load_dictionary_pairs(filename: str = "dictionary.csv"):
     pairs = []
     skip_headers = {"китайский оригинал", "русский перевод", "chinese", "russian"}
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    dict_file = os.path.join(base_dir, "dictionary.csv")
+    dict_file = os.path.join(base_dir, filename)
+    if not os.path.exists(dict_file):
+        dict_file = os.path.join(base_dir, "dictionary.csv")
 
     if os.path.exists(dict_file):
         try:
@@ -84,12 +90,19 @@ def load_dictionary_pairs():
     return pairs
 
 
-def hybrid_translate(text: str, direction: str) -> str:
+def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
     cleaned_text = text.strip()
     if not cleaned_text:
         return ""
 
-    pairs = load_dictionary_pairs()
+    clean_key = pro_key.strip()
+    is_pro = clean_key in PRO_KEYS
+
+    if not is_pro and len(cleaned_text) > 3000:
+        return "Превышен лимит бесплатного тарифа (3000 знаков). Введите PRO-ключ во вкладке «PRO-ключ»."
+
+    dict_filename = PRO_KEYS[clean_key] if is_pro else "dictionary.csv"
+    pairs = load_dictionary_pairs(dict_filename)
 
     match_clean = (
         cleaned_text.lower()
@@ -119,8 +132,8 @@ def hybrid_translate(text: str, direction: str) -> str:
             "Обязательно используй термины из словаря ниже, если они встречаются в тексте (включая вариант 水分 как 挤水份). "
             "Ставь термины из словаря в правильный русский падеж, род и число, чтобы предложение звучало идеально. "
             "Не добавляй пояснения в скобках внутрь связного текста — бери только сам термин до скобок или первого слэша. "
-            "Никогда не оставляй китайские иероглифы в русском переводе — переводи абсолютно все слова на русский язык. "
-            ""Никогда не оставляй китайские иероглифы в русском переводе — переводи абсолютно все слова на русский язык (например, 报价单 = коммерческое предложение). Выводи ТОЛЬКО готовый русский перевод без комментариев и без пиньиня.\n\n"
+            "Никогда не оставляй китайские иероглифы в русском переводе — переводи абсолютно все слова на русский язык (например, 报价单 = коммерческое предложение). "
+            "Выводи ТОЛЬКО готовый русский перевод без комментариев и без пиньиня.\n\n"
             f"Словарь терминов:\n{dict_text}"
         )
 
@@ -153,7 +166,7 @@ def hybrid_translate(text: str, direction: str) -> str:
             "Ты профессиональный переводчик с русского языка на деловой и разговорный китайский язык (упрощенные иероглифы). "
             "Обязательно используй термины из словаря ниже, если они подходят по смыслу. "
             "Переводи естественно, простые фразы переводи просто. Внимательно сохраняй все вопросы из оригинала (например, как дела = строго 你好吗？), никогда не превращай вопрос в ответ-утверждение. "
-            ""Выводи ТОЛЬКО готовый русский перевод без комментариев и без пиньиня.\n\n"
+            "Выводи ТОЛЬКО готовый китайский перевод без комментариев и без пиньиня.\n\n"
             f"Словарь терминов:\n{dict_text}"
         )
 
@@ -171,8 +184,6 @@ def hybrid_translate(text: str, direction: str) -> str:
             return f"{cn_translation}\n({py})" if py else cn_translation
         except Exception as e:
             return f"Ошибка API: {e}"
-
-
 HTML_PAGE = """<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -181,48 +192,121 @@ HTML_PAGE = """<!DOCTYPE html>
 <title>Маргарита Переводчик ИИП</title>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-  body { margin: 0; padding: 16px; background: #f5f7fa; display: flex; justify-content: center; }
-  .container { width: 100%; max-width: 480px; background: #fff; padding: 24px 20px; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.06); text-align: center; }
-  h1 { font-size: 22px; margin: 0 0 16px; color: #111; }
-  .dir-btn { background: #e3f2fd; color: #1565c0; border: none; padding: 10px 20px; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer; margin-bottom: 18px; transition: 0.2s; }
+  body { margin: 0; padding: 14px; background: rgb(245, 247, 250); display: flex; justify-content: center; }
+  .container { width: 100%; max-width: 500px; background: rgb(255, 255, 255); padding: 20px 18px; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.06); text-align: center; }
+  h1 { font-size: 21px; margin: 0 0 14px; color: rgb(17, 17, 17); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; background: rgb(241, 243, 245); padding: 5px; border-radius: 14px; flex-wrap: wrap; }
+  .tab-btn { flex: 1; min-width: 22%; border: none; background: transparent; padding: 8px 6px; border-radius: 10px; font-size: 13px; font-weight: 600; color: rgb(85, 85, 85); cursor: pointer; transition: 0.2s; }
+  .tab-btn.active { background: rgb(255, 255, 255); color: rgb(21, 101, 192); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+  .tab-content { display: none; text-align: center; }
+  .tab-content.active { display: block; }
+  .dir-btn { background: rgb(227, 242, 253); color: rgb(21, 101, 192); border: none; padding: 10px 20px; border-radius: 20px; font-size: 15px; font-weight: 600; cursor: pointer; margin-bottom: 16px; transition: 0.2s; }
   .dir-btn:active { transform: scale(0.97); }
-  textarea { width: 100%; height: 135px; padding: 14px; border: 1.5px solid #d0d7de; border-radius: 14px; font-size: 16px; resize: none; outline: none; transition: border 0.2s; }
-  textarea:focus { border-color: #1976d2; }
-  textarea[readonly] { background: #f8f9fa; color: #222; }
-  .counter { text-align: right; font-size: 12px; color: #888; margin: 4px 0 14px; }
+  textarea, input[type="text"], input[type="email"] { width: 100%; padding: 13px; border: 1.5px solid rgb(208, 215, 222); border-radius: 14px; font-size: 15px; outline: none; transition: border 0.2s; }
+  textarea { height: 130px; resize: none; font-size: 16px; }
+  textarea:focus, input:focus { border-color: rgb(25, 118, 210); }
+  textarea[readonly] { background: rgb(248, 249, 250); color: rgb(34, 34, 34); }
+  .counter { text-align: right; font-size: 12px; color: rgb(136, 136, 136); margin: 4px 0 12px; }
   .actions { display: flex; justify-content: center; align-items: center; gap: 18px; margin-bottom: 12px; }
-  .trans-btn { background: #ffee58; color: #000; border: none; padding: 14px 28px; border-radius: 24px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+  .trans-btn { background: rgb(255, 238, 88); color: rgb(0, 0, 0); border: none; padding: 14px 28px; border-radius: 24px; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
   .trans-btn:active { transform: scale(0.97); }
-  .mic-btn { width: 56px; height: 56px; border-radius: 50%; border: none; background: #ff5252; color: #fff; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(255,82,82,0.35); transition: 0.2s; }
-  .mic-btn.recording { background: #212121; animation: pulse 1.2s infinite; }
-  .copy-btn { margin-top: 10px; background: #f1f3f4; color: #333; border: none; padding: 10px 20px; border-radius: 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+  .mic-btn { width: 56px; height: 56px; border-radius: 50%; border: none; background: rgb(255, 82, 82); color: rgb(255, 255, 255); font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(255,82,82,0.35); transition: 0.2s; }
+  .mic-btn.recording { background: rgb(33, 33, 33); animation: pulse 1.2s infinite; }
+  .copy-btn { background: rgb(241, 243, 244); color: rgb(51, 51, 51); border: none; padding: 10px 16px; border-radius: 16px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; }
   .copy-btn:active { transform: scale(0.97); }
+  .primary-btn { width: 100%; background: rgb(25, 118, 210); color: rgb(255, 255, 255); border: none; padding: 13px; border-radius: 14px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+  .tariff-card { text-align: left; border: 1.5px solid rgb(225, 232, 237); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: rgb(250, 252, 255); }
+  .tariff-title { font-size: 16px; font-weight: 700; color: rgb(17, 17, 17); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .tariff-price { color: rgb(21, 101, 192); }
+  .tariff-desc { font-size: 13px; color: rgb(68, 68, 68); line-height: 1.45; }
+  .guide-box { text-align: left; background: rgb(255, 251, 230); border: 1px solid rgb(255, 229, 143); border-radius: 14px; padding: 14px; margin: 14px 0; font-size: 13px; color: rgb(51, 51, 51); line-height: 1.5; }
+  .status { font-size: 13px; min-height: 20px; margin-bottom: 10px; color: rgb(85, 85, 85); }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,82,82,0.6); } 70% { box-shadow: 0 0 0 14px rgba(255,82,82,0); } 100% { box-shadow: 0 0 0 0 rgba(255,82,82,0); } }
-  .status { font-size: 13px; min-height: 20px; margin-bottom: 10px; color: #555; }
 </style>
 </head>
 <body>
 <div class="container">
   <h1>Маргарита Переводчик ИИП</h1>
-  <button id="dirBtn" class="dir-btn">⇄ Китайский ⇄ Русский</button>
-  
-  <textarea id="inputField" maxlength="3000" placeholder="Введите китайский текст (до 3000 знаков)..."></textarea>
-  <div id="counter" class="counter">0/3000</div>
-  
-  <div class="actions">
-    <button id="transBtn" class="trans-btn">文A Перевести</button>
-    <button id="micBtn" class="mic-btn" title="Голосовой ввод">🎤</button>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab('tab-trans', this)">Переводчик</button>
+    <button class="tab-btn" onclick="openTab('tab-tariffs', this)">Тарифы</button>
+    <button class="tab-btn" onclick="openTab('tab-pro', this)">PRO-ключ</button>
+    <button class="tab-btn" onclick="openTab('tab-reviews', this)">Отзывы</button>
   </div>
-  
-  <div id="status" class="status"></div>
-  <textarea id="outputField" readonly placeholder="Результат перевода..."></textarea>
-  <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px;">
-    <button id="speakOrigBtn" class="copy-btn" style="margin-top:0;">🔊 Озвучить оригинал</button>
-    <button id="speakTransBtn" class="copy-btn" style="margin-top:0;">🔊 Озвучить перевод</button>
-    <button id="copyBtn" class="copy-btn" style="margin-top:0;">📋 Скопировать</button>
+
+  <div id="tab-trans" class="tab-content active">
+    <button id="dirBtn" class="dir-btn">⇄ Китайский ⇄ Русский</button>
+    <textarea id="inputField" maxlength="3000" placeholder="Введите китайский текст (до 3000 знаков)..."></textarea>
+    <div id="counter" class="counter">0/3000</div>
+
+    <div class="actions">
+      <button id="transBtn" class="trans-btn">文A Перевести</button>
+      <button id="micBtn" class="mic-btn" title="Голосовой ввод">🎤</button>
+    </div>
+
+    <div id="status" class="status"></div>
+    <textarea id="outputField" readonly placeholder="Результат перевода..."></textarea>
+    <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px;">
+      <button id="speakOrigBtn" class="copy-btn">🔊 Озвучить оригинал</button>
+      <button id="speakTransBtn" class="copy-btn">🔊 Озвучить перевод</button>
+      <button id="copyBtn" class="copy-btn">📋 Скопировать</button>
+    </div>
+  </div>
+
+  <div id="tab-tariffs" class="tab-content">
+    <div class="tariff-card">
+      <div class="tariff-title"><span>Тариф «Базовый»</span><span class="tariff-price">0 ₽</span></div>
+      <div class="tariff-desc">Для студентов и туристов. Голосовой ввод, озвучка, пиньинь и базовый словарь ВЭД/сленга. Лимит: до 3 000 знаков за раз.</div>
+    </div>
+
+    <div class="tariff-card">
+      <div class="tariff-title"><span>Тариф «Бизнес»</span><span class="tariff-price">4 900 ₽/мес</span></div>
+      <div class="tariff-desc">Для менеджеров ВЭД и логистов. Перевод без ограничения объема + подключение вашего личного Excel/CSV-словаря с номенклатурой товаров компании.</div>
+    </div>
+
+    <div class="tariff-card">
+      <div class="tariff-title"><span>Тариф «Корпоративный»</span><span class="tariff-price">от 150 000 ₽</span></div>
+      <div class="tariff-desc">Установка изолированной копии программы на внутренние серверы завода или компании без выхода в интернет + сборка отраслевого словаря «под ключ».</div>
+    </div>
+
+    <div class="guide-box">
+      <b>Инструкция по подключению услуги:</b><br>
+      1. Заполните форму заявки ниже (укажите компанию и удобный контакт).<br>
+      2. Пришлите ваш Excel/CSV-файл с терминами на почту <b>volkova.margo201@gmail.com</b>.<br>
+      3. После подключения вы получите персональный <b>PRO-ключ</b>, который снимает лимит знаков и активирует ваш словарь.
+    </div>
+
+    <div style="text-align:left; margin-top:12px;">
+      <input type="text" id="reqName" placeholder="Ваше имя или название компании" style="margin-bottom:8px;">
+      <input type="text" id="reqContact" placeholder="Ваш Telegram (@username) или телефон" style="margin-bottom:8px;">
+      <input type="text" id="reqTariff" placeholder="Интересующий тариф (Бизнес / Корпоративный)">
+      <button class="primary-btn" onclick="sendOrder()">Отправить заявку</button>
+    </div>
+  </div>
+
+  <div id="tab-pro" class="tab-content">
+    <div class="tariff-card">
+      <div class="tariff-title"><span>Активация персонального доступа</span></div>
+      <div class="tariff-desc" style="margin-bottom:12px;">Введите ваш уникальный ключ доступа, чтобы снять лимит 3 000 символов и подключить индивидуальный словарь компании.</div>
+      <input type="text" id="proKeyInput" placeholder="Например: COMPANY-2026">
+      <button class="primary-btn" onclick="saveProKey()">Активировать ключ</button>
+      <div id="proStatus" class="status" style="margin-top:10px; font-weight:600;"></div>
+    </div>
+  </div>
+
+  <div id="tab-reviews" class="tab-content">
+    <div class="tariff-card" style="text-align:center;">
+      <div class="tariff-title" style="justify-content:center;"><span>Результаты апробации и отзывы</span></div>
+      <div class="tariff-desc" style="margin-bottom:14px;">
+        Переводчик прошел тестирование в реальных рабочих задачах специалистов по закупкам (REDMOND), врачей, регионоведов и туристов в КНР.
+      </div>
+      <a href="https://yandex.ru" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+        <button class="primary-btn" style="background:rgb(46, 125, 50);">Открыть презентацию с отзывами (Яндекс Диск)</button>
+      </a>
+    </div>
   </div>
 </div>
-
 <script>
 let direction = "CN ⇄ RU";
 let isRecording = false;
@@ -238,6 +322,61 @@ const copyBtn = document.getElementById("copyBtn");
 const speakOrigBtn = document.getElementById("speakOrigBtn");
 const speakTransBtn = document.getElementById("speakTransBtn");
 const statusEl = document.getElementById("status");
+const proKeyInput = document.getElementById("proKeyInput");
+const proStatus = document.getElementById("proStatus");
+
+function openTab(tabId, btnEl) {
+  document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  btnEl.classList.add("active");
+}
+
+function updateCharLimit() {
+  const savedKey = localStorage.getItem("margarita_pro_key") || "";
+  if (savedKey) {
+    inputField.removeAttribute("maxlength");
+    counter.textContent = inputField.value.length + " (PRO без лимита)";
+    proStatus.textContent = "Активен ключ: " + savedKey;
+    proStatus.style.color = "rgb(46, 125, 50)";
+  } else {
+    inputField.setAttribute("maxlength", "3000");
+    counter.textContent = inputField.value.length + "/3000";
+    proStatus.textContent = "Сейчас используется бесплатный тариф (до 3000 знаков).";
+    proStatus.style.color = "rgb(85, 85, 85)";
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  const savedKey = localStorage.getItem("margarita_pro_key") || "";
+  if (savedKey) {
+    proKeyInput.value = savedKey;
+  }
+  updateCharLimit();
+});
+
+function saveProKey() {
+  const val = proKeyInput.value.trim();
+  if (val) {
+    localStorage.setItem("margarita_pro_key", val);
+  } else {
+    localStorage.removeItem("margarita_pro_key");
+  }
+  updateCharLimit();
+}
+
+function sendOrder() {
+  const name = document.getElementById("reqName").value.trim();
+  const contact = document.getElementById("reqContact").value.trim();
+  const tariff = document.getElementById("reqTariff").value.trim() || "Бизнес";
+  if (!name || !contact) {
+    alert("Пожалуйста, укажите ваше имя и контакт для связи.");
+    return;
+  }
+  const subject = encodeURIComponent("Заявка на ИИ-переводчик (" + tariff + ")");
+  const body = encodeURIComponent("Имя / Компания: " + name + "\nКонтакт для связи: " + contact + "\nВыбранный тариф: " + tariff + "\n\nПрошу связаться для подключения персонального словаря.");
+  window.location.href = "mailto:volkova.margo201@https://gmail.com" + subject + "&body=" + body;
+}
 
 window._currentAudio = null;
 function speakText(text, lang) {
@@ -275,7 +414,7 @@ speakTransBtn.addEventListener("click", () => {
 });
 
 inputField.addEventListener("input", () => {
-  counter.textContent = inputField.value.length + "/3000";
+  updateCharLimit();
 });
 
 copyBtn.addEventListener("click", () => {
@@ -290,16 +429,16 @@ dirBtn.addEventListener("click", () => {
   if (direction === "CN ⇄ RU") {
     direction = "RU ⇄ CN";
     dirBtn.textContent = "⇄ Русский ⇄ Китайский";
-    inputField.placeholder = "Введите русский текст (до 3000 знаков)...";
+    inputField.placeholder = "Введите русский текст...";
   } else {
     direction = "CN ⇄ RU";
     dirBtn.textContent = "⇄ Китайский ⇄ Русский";
-    inputField.placeholder = "Введите китайский текст (до 3000 знаков)...";
+    inputField.placeholder = "Введите китайский текст...";
   }
   inputField.value = "";
   outputField.value = "";
   statusEl.textContent = "";
-  counter.textContent = "0/3000";
+  updateCharLimit();
 });
 
 async function doTranslate() {
@@ -309,7 +448,8 @@ async function doTranslate() {
     return;
   }
   outputField.value = "Перевод...";
-  const url = "/translate?text=" + encodeURIComponent(text) + "&direction=" + encodeURIComponent(direction);
+  const proKey = localStorage.getItem("margarita_pro_key") || "";
+  const url = "/translate?text=" + encodeURIComponent(text) + "&direction=" + encodeURIComponent(direction) + "&pro_key=" + encodeURIComponent(proKey);
   for (let i = 0; i < 3; i++) {
     try {
       const res = await fetch(url);
@@ -330,7 +470,7 @@ const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecogni
 micBtn.addEventListener("click", () => {
   if (!SpeechRecognition) {
     statusEl.textContent = "❌ Ваш браузер не поддерживает голосовой ввод.";
-    statusEl.style.color = "#d32f2f";
+    statusEl.style.color = "rgb(211, 47, 47)";
     return;
   }
 
@@ -349,7 +489,7 @@ micBtn.addEventListener("click", () => {
     micBtn.classList.add("recording");
     micBtn.textContent = "⏹";
     statusEl.textContent = "🔴 Говорите сейчас...";
-    statusEl.style.color = "#d32f2f";
+    statusEl.style.color = "rgb(211, 47, 47)";
   };
 
   recognition.onresult = (event) => {
@@ -358,12 +498,12 @@ micBtn.addEventListener("click", () => {
       transcript += event.results.item(i).item(0).transcript;
     }
     inputField.value = transcript;
-    counter.textContent = transcript.length + "/3000";
+    updateCharLimit();
   };
 
   recognition.onerror = (event) => {
     statusEl.textContent = "⚠️ Ошибка микрофона: " + event.error;
-    statusEl.style.color = "#e65100";
+    statusEl.style.color = "rgb(230, 81, 0)";
   };
 
   recognition.onend = () => {
@@ -372,11 +512,11 @@ micBtn.addEventListener("click", () => {
     micBtn.textContent = "🎤";
     if (inputField.value.trim()) {
       statusEl.textContent = "✅ Речь распознана!";
-      statusEl.style.color = "#2e7d32";
+      statusEl.style.color = "rgb(46, 125, 50)";
       setTimeout(doTranslate, 500);
     } else {
       statusEl.textContent = "Ничего не распознано. Попробуйте еще раз.";
-      statusEl.style.color = "#666";
+      statusEl.style.color = "rgb(102, 102, 102)";
     }
   };
 
@@ -391,6 +531,7 @@ micBtn.addEventListener("click", () => {
 class TranslateRequest(BaseModel):
     text: str
     direction: str
+    pro_key: str = ""
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -417,15 +558,16 @@ async def tts_endpoint(text: str, lang: str):
             continue
     return Response(content=b"", media_type="audio/mpeg")
 
+
 @app.get("/translate")
-async def translate_get(text: str, direction: str):
-    result = hybrid_translate(text, direction)
+async def translate_get(text: str, direction: str, pro_key: str = ""):
+    result = hybrid_translate(text, direction, pro_key)
     return {"translation": result}
 
 
 @app.post("/translate")
 async def translate_post(req: TranslateRequest):
-    result = hybrid_translate(req.text, req.direction)
+    result = hybrid_translate(req.text, req.direction, req.pro_key)
     return {"translation": result}
 
 
