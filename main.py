@@ -190,6 +190,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Маргарита Переводчик ИИП</title>
 <link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Переводчик ИИ">
+<link rel="apple-touch-icon" href="/icon-v3-512.png">
 <meta name="theme-color" content="#1976d2">
 <style>
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
