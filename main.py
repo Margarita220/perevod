@@ -544,15 +544,16 @@ import struct
 
 def make_png(size: int) -> bytes:
     raw = bytearray()
-    c1, c2 = int(size * 0.28), int(size * 0.72)
-    t = max(2, size // 16)
+    x1, x2 = int(size * 0.24), int(size * 0.76)
+    y1, y2 = int(size * 0.34), int(size * 0.66)
+    t = max(2, size // 15)
     for y in range(size):
         raw.append(0)
         for x in range(size):
-            in_box = (c1 <= x <= c2 and c1 <= y <= c2) and (
-                x < c1 + t or x > c2 - t or y < c1 + t or y > c2 - t or abs(y - size // 2) < t // 2
+            in_box = (x1 <= x <= x2 and y1 <= y <= y2) and (
+                x < x1 + t or x > x2 - t or y < y1 + t or y > y2 - t
             )
-            in_line = (abs(x - size // 2) < t // 2 and int(size * 0.2) <= y <= int(size * 0.8))
+            in_line = (abs(x - size // 2) < t // 2 and int(size * 0.18) <= y <= int(size * 0.82))
             if in_box or in_line:
                 raw.extend(b"\xff\xff\xff\xff")
             else:
@@ -561,7 +562,7 @@ def make_png(size: int) -> bytes:
         return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
     ihdr = struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
-
+    
 @app.get("/icon-v2-192.png")
 async def icon_192():
     return Response(content=make_png(192), media_type="image/png")
