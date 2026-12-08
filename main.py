@@ -10,7 +10,7 @@ from pypinyin import pinyin, Style
 from openai import OpenAI
 
 API_KEY = os.getenv("PROXY_API_KEY")
-BASE_URL = "https://api." + "proxyapi.ru/openai/v1"
+BASE_URL = "https://api." + "proxyapi.ru/v1"
 MODEL_NAME = "gpt-4o-mini"
 
 PRO_KEYS = {
