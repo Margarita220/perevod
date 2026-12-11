@@ -1,6 +1,7 @@
 import os
 import io
 import csv
+import json
 import re
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, Response
@@ -75,7 +76,7 @@ def build_system_prompt(direction: str, dict_text: str) -> str:
         f"Переведи входной текст на {target_lang} язык.\n"
         f"СТРОГИЕ ПРАВИЛА:\n"
         f"1. Если входной текст или его часть совпадает со строкой из словаря ниже — ОБЯЗАТЕЛЬНО используй перевод из словаря, грамматически согласовав его в предложении.\n"
-        f"2. Переводи АБСОЛЮТНО ВСЁ: любые слова, отдельные буквы, имена, фамилии (по системе Палладия для китайских имён и фонетической транскрипцией для русских), повторяющиеся иероглифы, омонимы, сленг и редкие фразы. Никогда не отказывайся от перевода и не пиши шаблонные отговорки.\n"
+        f"2. Переводи АБСОЛЮТНО ВСЁ: любые слова, отдельные буквы, имена, фамилии (по системе Палладия для китайских имён и фонетической транскрипцией для русских), повторяющиеся иероглифы, омонимы, сленг и редкие фразы. Никогда не отказывайся от перевода.\n"
         f"3. Выдавай ТОЛЬКО готовый перевод без пояснений, комментариев, кавычек и пиньиня (пиньинь добавляется системой отдельно)."
         f"{dict_block}"
     )
@@ -119,7 +120,6 @@ async def translate_text(req: TranslateRequest):
         return {"translation": translated}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-
 @app.post("/api/translate-image")
 async def translate_image(req: ImageTranslateRequest):
     dict_file = PRO_KEYS.get(req.pro_key.strip(), "dictionary.csv")
@@ -127,10 +127,11 @@ async def translate_image(req: ImageTranslateRequest):
     dict_block = f"\nИспользуй этот словарь терминов при переводе:\n{dict_text}" if dict_text else ""
 
     prompt = (
-        "Распознай весь текст на изображении и переведи его (если текст на китайском — переведи на русский; "
-        "если на русском — на упрощённый китайский). Обязательно переводи имена, фамилии, термины ВЭД и сленг. "
-        "Верни ответ строго в формате:\n"
-        "ОРИГИНАЛ:\n<распознанный текст>\n\nПЕРЕВОД:\n<готовый перевод без пиньиня>"
+        "Найди все блоки текста на изображении, распознай их и переведи (если текст на китайском — переведи на русский; "
+        "если на русском — на упрощённый китайский). Обязательно переводи имена, фамилии, термины ВЭД и сленг.\n"
+        "Верни ответ СТРОГО в виде валидного JSON без markdown-обёртки:\n"
+        '{"blocks": [{"box": [ymin, xmin, ymax, xmax], "orig": "исходный текст", "trans": "перевод без пиньиня"}]}\n'
+        "где координаты ymin, xmin, ymax, xmax — целые числа от 0 до 1000 (относительно размеров картинки)."
         f"{dict_block}"
     )
 
@@ -150,25 +151,31 @@ async def translate_image(req: ImageTranslateRequest):
             max_tokens=2000
         )
         raw = response.choices[0].message.content.strip()
-        if "ПЕРЕВОД:" in raw:
-            parts = raw.split("ПЕРЕВОД:", 1)
-            orig = parts[0].replace("ОРИГИНАЛ:", "").strip()
-            trans = parts[1].strip()
-        else:
-            orig = "[Текст с изображения]"
-            trans = raw
+        raw_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.MULTILINE).strip()
 
-        detected_dir = "zh-ru" if re.search(r"[\u4e00-\u9fff]", orig) else "ru-zh"
-        if detected_dir == "ru-zh":
-            trans = add_pinyin_to_chinese(trans)
+        blocks = []
+        try:
+            parsed = json.loads(raw_clean)
+            blocks = parsed.get("blocks", [])
+        except Exception:
+            blocks = [{"box":, "orig": "", "trans": raw_clean}]
+
+        orig_full = "\n".join([b.get("orig", "") for b in blocks if b.get("orig")]).strip()
+        trans_full = "\n".join([b.get("trans", "") for b in blocks if b.get("trans")]).strip()
+
+        detected_dir = "zh-ru" if re.search(r"[\u4e00-\u9fff]", orig_full) else "ru-zh"
+        if detected_dir == "ru-zh" and trans_full:
+            trans_full = add_pinyin_to_chinese(trans_full)
 
         return {
-            "original": orig,
-            "translation": trans,
+            "blocks": blocks,
+            "original": orig_full or "[Текст на фото]",
+            "translation": trans_full,
             "detected_direction": detected_dir
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
 @app.post("/api/tts")
 async def text_to_speech(req: TTSRequest):
     clean_text = re.sub(r"\([^)]*\)", "", req.text).strip()
@@ -225,7 +232,6 @@ async def assetlinks():
             }
         }
     ]
-
 FULL_HTML = """<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -248,7 +254,7 @@ FULL_HTML = """<!DOCTYPE html>
     .section.active { display: block; }
     .dir-wrap { display: flex; justify-content: center; margin-bottom: 14px; }
     .dir-btn { background: #e0f2fe; color: #0369a1; border: none; padding: 9px 18px; border-radius: 14px; font-weight: 600; font-size: 14px; cursor: pointer; }
-    textarea { width: 100%; min-height: 115px; border: 1.5px solid #cbd5e1; border-radius: 16px; padding: 14px; font-size: 16px; resize: vertical; outline: none; }
+    textarea { width: 100%; min-height: 110px; border: 1.5px solid #cbd5e1; border-radius: 16px; padding: 14px; font-size: 16px; resize: vertical; outline: none; }
     textarea:focus { border-color: #3b82f6; }
     .counter { text-align: right; font-size: 12px; color: #64748b; margin: 4px 4px 12px; }
     .actions { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -260,7 +266,10 @@ FULL_HTML = """<!DOCTYPE html>
     .btn-gal { background: #0ea5e9; color: #fff; box-shadow: 0 4px 12px rgba(14,165,233,0.35); }
     @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
     .status { text-align: center; font-size: 13px; min-height: 18px; margin-bottom: 8px; color: #0369a1; }
-    .output { width: 100%; min-height: 115px; border: 1.5px solid #e2e8f0; background: #f8fafc; border-radius: 16px; padding: 14px; font-size: 16px; white-space: pre-wrap; margin-bottom: 12px; }
+    .photo-box { display: none; margin-bottom: 14px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 16px; padding: 10px; text-align: center; }
+    .photo-controls { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    canvas { max-width: 100%; border-radius: 12px; display: block; margin: 0 auto; }
+    .output { width: 100%; min-height: 110px; border: 1.5px solid #e2e8f0; background: #f8fafc; border-radius: 16px; padding: 14px; font-size: 16px; white-space: pre-wrap; margin-bottom: 12px; }
     .audio-row { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
     .btn-sec { background: #f1f5f9; color: #334155; border: none; padding: 9px 15px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .copy-row { display: flex; justify-content: center; }
@@ -277,6 +286,7 @@ FULL_HTML = """<!DOCTYPE html>
     <button class="tab" onclick="switchTab('pro', this)">PRO-ключ</button>
     <button class="tab" onclick="switchTab('reviews', this)">Отзывы</button>
   </div>
+
   <div id="sec-main" class="section active">
     <div class="dir-wrap">
       <button id="dirBtn" class="dir-btn" onclick="toggleDirection()">⇄ Китайский ➔ Русский</button>
@@ -288,12 +298,22 @@ FULL_HTML = """<!DOCTYPE html>
       <button class="btn-translate" onclick="doTranslate()">文A Перевести</button>
       <button id="micBtn" class="btn-circle btn-mic" onclick="toggleMic()" title="Голосовой ввод">🎤</button>
       <button class="btn-circle btn-cam" onclick="document.getElementById('camInput').click()" title="Сфотографировать">📷</button>
-      <button class="btn-circle btn-gal" onclick="document.getElementById('galInput').click()" title="Выбрать фото из галереи">🖼️</button>
+      <button class="btn-circle btn-gal" onclick="document.getElementById('galInput').click()" title="Из галереи">🖼️</button>
       <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto(event)">
       <input type="file" id="galInput" accept="image/*" style="display:none" onchange="handlePhoto(event)">
     </div>
 
     <div id="statusEl" class="status"></div>
+
+    <div id="photoBox" class="photo-box">
+      <div class="photo-controls">
+        <button class="btn-sec" id="toggleOverlayBtn" onclick="togglePhotoOverlay()">👁️ Показать оригинал</button>
+        <button class="btn-sec" onclick="downloadPhoto()">💾 Скачать фото</button>
+        <button class="btn-sec" onclick="closePhoto()">✖</button>
+      </div>
+      <canvas id="photoCanvas"></canvas>
+    </div>
+
     <div id="dstText" class="output">Результат перевода...</div>
 
     <div class="audio-row">
@@ -310,7 +330,7 @@ FULL_HTML = """<!DOCTYPE html>
       <b>Базовый тариф (Бесплатно):</b><br>
       • До 3 000 знаков за один запрос<br>
       • Встроенный словарь ВЭД, чэнъюев и сленга<br>
-      • Голосовой ввод, перевод по фото и озвучка
+      • Голосовой ввод, перевод прямо на фото и озвучка
     </div>
     <div class="info-box">
       <b>Тариф «Бизнес» (4 900 ₽/мес):</b><br>
@@ -339,6 +359,10 @@ FULL_HTML = """<!DOCTYPE html>
   let direction = "zh-ru";
   let proKey = localStorage.getItem("proKey") || "";
   if (proKey) document.getElementById("proKeyInput").value = proKey;
+
+  let currentImg = null;
+  let currentBlocks = [];
+  let showTranslatedOverlay = true;
 
   function switchTab(name, el) {
     document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
@@ -410,16 +434,26 @@ FULL_HTML = """<!DOCTYPE html>
     const file = event.target.files[0];
     if (!file) return;
     const statusEl = document.getElementById("statusEl");
-    statusEl.textContent = "📷 Распознаю и перевожу фото...";
+    statusEl.textContent = "📷 Распознаю и накладываю перевод на фото...";
     try {
-      const base64 = await compressImage(file, 1024, 0.8);
+      const compressed = await compressImage(file, 1024, 0.85);
+      currentImg = compressed.img;
+      currentBlocks = [];
+      showTranslatedOverlay = true;
+      document.getElementById("photoBox").style.display = "block";
+      renderPhotoCanvas();
+
       const res = await fetch("/api/translate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_base64: base64, direction, pro_key: proKey })
+        body: JSON.stringify({ image_base64: compressed.dataUrl, direction, pro_key: proKey })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Ошибка обработки фото");
+
+      currentBlocks = data.blocks || [];
+      renderPhotoCanvas();
+
       document.getElementById("srcText").value = data.original;
       document.getElementById("dstText").textContent = data.translation;
       if (data.detected_direction) {
@@ -427,13 +461,90 @@ FULL_HTML = """<!DOCTYPE html>
         updateDirButton();
       }
       handleInput();
-      statusEl.textContent = "✅ Перевод по фото выполнен";
+      statusEl.textContent = "✅ Перевод нанесён на фото";
     } catch (e) {
       statusEl.textContent = "⚠️ " + e.message;
     }
     event.target.value = "";
   }
 
+  function renderPhotoCanvas() {
+    if (!currentImg) return;
+    const canvas = document.getElementById("photoCanvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = currentImg.width;
+    canvas.height = currentImg.height;
+    ctx.drawImage(currentImg, 0, 0);
+
+    if (!showTranslatedOverlay || !currentBlocks.length) return;
+
+    currentBlocks.forEach(b => {
+      if (!b.box || b.box.length < 4 || !b.trans) return;
+      const [ymin, xmin, ymax, xmax] = b.box;
+      const x = Math.max(0, (xmin / 1000) * canvas.width);
+      const y = Math.max(0, (ymin / 1000) * canvas.height);
+      const w = Math.max(40, ((xmax - xmin) / 1000) * canvas.width);
+      const h = Math.max(24, ((ymax - ymin) / 1000) * canvas.height);
+
+      let fontSize = Math.max(14, Math.min(36, Math.floor(h * 0.65)));
+      ctx.font = "bold " + fontSize + "px sans-serif";
+
+      const words = b.trans.split(" ");
+      const lines = [];
+      let line = "";
+      for (let word of words) {
+        const test = line ? line + " " + word : word;
+        if (ctx.measureText(test).width > w - 10 && line) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+
+      const lineHeight = fontSize * 1.2;
+      const boxH = Math.max(h, lines.length * lineHeight + 10);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.93)";
+      ctx.strokeStyle = "rgba(25, 118, 210, 0.7)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(x, y, w, boxH, 8);
+      } else {
+        ctx.rect(x, y, w, boxH);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#111827";
+      ctx.textBaseline = "top";
+      lines.forEach((l, idx) => {
+        ctx.fillText(l, x + 6, y + 5 + idx * lineHeight, w - 12);
+      });
+    });
+  }
+
+  function togglePhotoOverlay() {
+    showTranslatedOverlay = !showTranslatedOverlay;
+    document.getElementById("toggleOverlayBtn").textContent = showTranslatedOverlay ? "👁️ Показать оригинал" : "👁️ Показать перевод";
+    renderPhotoCanvas();
+  }
+
+  function downloadPhoto() {
+    const canvas = document.getElementById("photoCanvas");
+    const link = document.createElement("a");
+    link.download = "translated_photo.jpg";
+    link.href = canvas.toDataURL("image/jpeg", 0.92);
+    link.click();
+  }
+
+  function closePhoto() {
+    document.getElementById("photoBox").style.display = "none";
+    currentImg = null;
+    currentBlocks = [];
+  }
   function compressImage(file, maxWidth, quality) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -445,7 +556,10 @@ FULL_HTML = """<!DOCTYPE html>
           if (w > maxWidth) { h = Math.round(h * maxWidth / w); w = maxWidth; }
           canvas.width = w; canvas.height = h;
           canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL("image/jpeg", quality));
+          const cleanImg = new Image();
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          cleanImg.onload = () => resolve({ dataUrl, img: cleanImg });
+          cleanImg.src = dataUrl;
         };
         img.onerror = reject;
         img.src = e.target.result;
@@ -544,3 +658,4 @@ if __name__ == "__main__":
     import uvicorn
     PORT = int(os.environ.get("PORT", 8000))
     uvicorn.run(app, host="0.0.0.0", port=PORT)
+
