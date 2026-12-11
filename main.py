@@ -12,14 +12,13 @@ import edge_tts
 app = FastAPI(title="Маргарита Переводчик ИИП")
 
 API_KEY = os.getenv("PROXY_API_KEY", "")
-BASE_URL = "https://proxyapi.ru"
+BASE_URL = "https://api." + "proxyapi.ru/v1"
 
 PRO_KEYS = {
     "DEMO-PRO-2026": "dictionary.csv"
 }
 
-client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
-
+client = OpenAI(api_key=API_KEY, base_url=BASE_URL, timeout=25.0)
 
 def load_dictionary(filename: str) -> str:
     if not filename or not os.path.exists(filename):
@@ -43,7 +42,6 @@ def load_dictionary(filename: str) -> str:
         return ""
     return "\n".join(pairs)
 
-
 def add_pinyin_to_chinese(text: str) -> str:
     lines = text.split("\n")
     result_lines = []
@@ -56,22 +54,18 @@ def add_pinyin_to_chinese(text: str) -> str:
             result_lines.append(line)
     return "\n".join(result_lines)
 
-
 class TranslateRequest(BaseModel):
     text: str
     direction: str
     pro_key: str = ""
-
 
 class ImageTranslateRequest(BaseModel):
     image_base64: str
     direction: str
     pro_key: str = ""
 
-
 class TTSRequest(BaseModel):
     text: str
-
 
 def build_system_prompt(direction: str, dict_text: str) -> str:
     target_lang = "русский" if direction == "zh-ru" else "китайский (упрощённый)"
@@ -85,7 +79,6 @@ def build_system_prompt(direction: str, dict_text: str) -> str:
         f"3. Выдавай ТОЛЬКО готовый перевод без пояснений, комментариев, кавычек и пиньиня (пиньинь добавляется системой отдельно)."
         f"{dict_block}"
     )
-
 
 @app.post("/api/translate")
 async def translate_text(req: TranslateRequest):
@@ -126,7 +119,6 @@ async def translate_text(req: TranslateRequest):
         return {"translation": translated}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-
 
 @app.post("/api/translate-image")
 async def translate_image(req: ImageTranslateRequest):
@@ -189,7 +181,6 @@ async def text_to_speech(req: TTSRequest):
             mp3_fp.write(chunk["data"])
     return Response(content=mp3_fp.getvalue(), media_type="audio/mpeg")
 
-
 @app.get("/manifest.json")
 async def manifest():
     return {
@@ -206,23 +197,19 @@ async def manifest():
         ]
     }
 
-
 def generate_svg_icon(size: int) -> str:
     return f'''<svg xmlns="http://w3.org" width="{size}" height="{size}" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#1976d2"/>
   <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="290" font-weight="bold">中</text>
 </svg>'''
 
-
 @app.get("/icon-v3-192.png")
 async def icon_192():
     return Response(content=generate_svg_icon(192), media_type="image/svg+xml")
 
-
 @app.get("/icon-v3-512.png")
 async def icon_512():
     return Response(content=generate_svg_icon(512), media_type="image/svg+xml")
-
 
 @app.get("/.well-known/assetlinks.json")
 async def assetlinks():
@@ -238,7 +225,6 @@ async def assetlinks():
             }
         }
     ]
-
 
 FULL_HTML = """<!DOCTYPE html>
 <html lang="ru">
@@ -265,12 +251,13 @@ FULL_HTML = """<!DOCTYPE html>
     textarea { width: 100%; min-height: 115px; border: 1.5px solid #cbd5e1; border-radius: 16px; padding: 14px; font-size: 16px; resize: vertical; outline: none; }
     textarea:focus { border-color: #3b82f6; }
     .counter { text-align: right; font-size: 12px; color: #64748b; margin: 4px 4px 12px; }
-    .actions { display: flex; justify-content: center; align-items: center; gap: 12px; margin-bottom: 14px; }
-    .btn-translate { background: #fde047; color: #111827; border: none; padding: 13px 26px; border-radius: 24px; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(250,204,21,0.35); }
-    .btn-circle { width: 48px; height: 48px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; }
+    .actions { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .btn-translate { background: #fde047; color: #111827; border: none; padding: 13px 22px; border-radius: 24px; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(250,204,21,0.35); }
+    .btn-circle { width: 46px; height: 46px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; font-size: 19px; cursor: pointer; }
     .btn-mic { background: #f87171; color: #fff; box-shadow: 0 4px 12px rgba(248,113,113,0.35); }
     .btn-mic.recording { background: #dc2626; animation: pulse 1s infinite; }
     .btn-cam { background: #38bdf8; color: #fff; box-shadow: 0 4px 12px rgba(56,189,248,0.35); }
+    .btn-gal { background: #0ea5e9; color: #fff; box-shadow: 0 4px 12px rgba(14,165,233,0.35); }
     @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
     .status { text-align: center; font-size: 13px; min-height: 18px; margin-bottom: 8px; color: #0369a1; }
     .output { width: 100%; min-height: 115px; border: 1.5px solid #e2e8f0; background: #f8fafc; border-radius: 16px; padding: 14px; font-size: 16px; white-space: pre-wrap; margin-bottom: 12px; }
@@ -300,8 +287,10 @@ FULL_HTML = """<!DOCTYPE html>
     <div class="actions">
       <button class="btn-translate" onclick="doTranslate()">文A Перевести</button>
       <button id="micBtn" class="btn-circle btn-mic" onclick="toggleMic()" title="Голосовой ввод">🎤</button>
-      <button class="btn-circle btn-cam" onclick="document.getElementById('photoInput').click()" title="Перевод по фото">📷</button>
-      <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="handlePhoto(event)">
+      <button class="btn-circle btn-cam" onclick="document.getElementById('camInput').click()" title="Сфотографировать">📷</button>
+      <button class="btn-circle btn-gal" onclick="document.getElementById('galInput').click()" title="Выбрать фото из галереи">🖼️</button>
+      <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none" onchange="handlePhoto(event)">
+      <input type="file" id="galInput" accept="image/*" style="display:none" onchange="handlePhoto(event)">
     </div>
 
     <div id="statusEl" class="status"></div>
@@ -547,27 +536,11 @@ FULL_HTML = """<!DOCTYPE html>
 </body>
 </html>"""
 
-
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def index():
     return FULL_HTML
-
 
 if __name__ == "__main__":
     import uvicorn
     PORT = int(os.environ.get("PORT", 8000))
     uvicorn.run(app, host="0.0.0.0", port=PORT)
-@app.get("/.well-known/assetlinks.json")
-async def assetlinks():
-    return [
-        {
-            "relation": ["delegate_permission/common.handle_all_urls"],
-            "target": {
-                "namespace": "android_app",
-                "package_name": "com.onrender.perevod_1.twa",
-                "sha256_cert_fingerprints": [
-                    "A9:93:4D:98:79:43:06:A9:B6:78:EB:69:A9:0B:1E:32:FF:5B:42:28:FB:8A:B3:7E:21:7F:83:72:67:D8:D1:5B"
-                ]
-            }
-        }
-    ]
