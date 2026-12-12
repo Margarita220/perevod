@@ -89,12 +89,12 @@ def load_dictionary_pairs(filename: str = "dictionary.csv"):
 
 def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
     cleaned_text = text.strip()
-        if not cleaned_text:
+    if not cleaned_text:
         return ""
     has_chinese = bool(re.search(r'[\u4e00-\u9fff]', cleaned_text))
     direction = "CN ⇄ RU" if has_chinese else "RU ⇄ CN"
-
     clean_key = pro_key.strip()
+
     is_pro = clean_key in PRO_KEYS
 
     if not is_pro and len(cleaned_text) > 3000:
