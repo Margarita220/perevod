@@ -247,11 +247,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </div>
 
   <div id="tab-trans" class="tab-content active">
-        <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+    <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
       <button id="dirBtn" class="dir-btn" style="margin-bottom:0;">⇄ Китайский ⇄ Русский</button>
-      <label for="photoInput" id="photoBtn" class="dir-btn" style="margin-bottom:0; background:rgb(232, 245, 233); color:rgb(46, 125, 50); display:inline-block;">📷 По фото</label>
+      <label for="photoInput" class="dir-btn" style="margin-bottom:0; background:rgb(232, 245, 233); color:rgb(46, 125, 50); display:inline-block;">🖼️ Фото</label>
+      <label for="cameraInput" class="dir-btn" style="margin-bottom:0; background:rgb(232, 245, 233); color:rgb(46, 125, 50); display:inline-block;">📸 Камера</label>
     </div>
-    <input type="file" id="photoInput" accept="image/*" style="display:none;">
+    <input type="file" id="photoInput" accept="image/*" onchange="handlePhotoSelect(this)" style="position:absolute; left:-9999px; opacity:0;">
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="handlePhotoSelect(this)" style="position:absolute; left:-9999px; opacity:0;">
+
     <div id="photoContainer" style="display:none; position:relative; width:100%; margin-bottom:14px; border-radius:14px; overflow:hidden; border:1.5px solid rgb(208, 215, 222);">
       <img id="photoPreview" style="width:100%; display:block;">
       <div id="photoOverlay" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;"></div>
@@ -661,11 +664,11 @@ function processImageFile(file) {
   reader.readAsDataURL(file);
 }
 
-photoInput.addEventListener("change", (e) => {
-  if (e.target.files && e.target.files.length > 0) {
-    processImageFile(e.target.files[0]);
+function handlePhotoSelect(inputEl) {
+  if (inputEl.files && inputEl.files.length > 0) {
+    processImageFile(inputEl.files[0]);
   }
-});
+}
 
 window.addEventListener("paste", (e) => {
   const items = (e.clipboardData || e.originalEvent.clipboardData).items;
