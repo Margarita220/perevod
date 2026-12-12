@@ -311,8 +311,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 2. Контакт для связи (Telegram / телефон):
 3. Выбранный тариф (Бизнес / Корпоративный):
 (Прикрепите CSV-словарь при наличии)</div>
-      <button type="button" id="copyOrderBtn" class="primary-btn" onclick="navigator.clipboard.writeText('Почта: volkova.margo201@gmail.com\n\n' + document.getElementById('orderTemplate').innerText); this.textContent='✅ Почта и шаблон скопированы!'; setTimeout(() => { this.textContent='📋 Скопировать почту и шаблон'; }, 2000);">📋 Скопировать почту и шаблон</button>
-    </div>
+      <button type="button" id="copyOrderBtn" class="primary-btn" onclick="navigator.clipboard.writeText('Почта: volkova.margo201@gmail.com\\n\\n' + document.getElementById('orderTemplate').innerText); this.textContent='✅ Почта и шаблон скопированы!'; setTimeout(() => { this.textContent='📋 Скопировать почту и шаблон'; }, 2000);">📋 Скопировать почту и шаблон</button>
   </div>
 
   <div id="tab-pro" class="tab-content">
@@ -644,7 +643,7 @@ function processImageFile(file) {
             photoOverlay.appendChild(boxEl);
             allTexts.push(item.text);
           });
-          outputField.value = allTexts.join("\n");
+          outputField.value = allTexts.join("\\n");
           statusEl.textContent = "✅ Текст на фото переведён!";
           statusEl.style.color = "rgb(46, 125, 50)";
         } else {
