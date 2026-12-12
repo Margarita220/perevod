@@ -249,7 +249,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <div id="tab-trans" class="tab-content active">
         <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
       <button id="dirBtn" class="dir-btn" style="margin-bottom:0;">⇄ Китайский ⇄ Русский</button>
-      <button id="photoBtn" class="dir-btn" style="margin-bottom:0; background:rgb(232, 245, 233); color:rgb(46, 125, 50);">📷 По фото</button>
+      <label for="photoInput" id="photoBtn" class="dir-btn" style="margin-bottom:0; background:rgb(232, 245, 233); color:rgb(46, 125, 50); display:inline-block;">📷 По фото</label>
     </div>
     <input type="file" id="photoInput" accept="image/*" style="display:none;">
     <div id="photoContainer" style="display:none; position:relative; width:100%; margin-bottom:14px; border-radius:14px; overflow:hidden; border:1.5px solid rgb(208, 215, 222);">
@@ -581,8 +581,6 @@ const photoContainer = document.getElementById("photoContainer");
 const photoPreview = document.getElementById("photoPreview");
 const photoOverlay = document.getElementById("photoOverlay");
 const closePhotoBtn = document.getElementById("closePhotoBtn");
-
-photoBtn.addEventListener("click", () => photoInput.click());
 
 closePhotoBtn.addEventListener("click", () => {
   photoContainer.style.display = "none";
