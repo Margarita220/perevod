@@ -352,7 +352,6 @@ const counter = document.getElementById("counter");
 const transBtn = document.getElementById("transBtn");
 const micCnBtn = document.getElementById("micCnBtn");
 const micRuBtn = document.getElementById("micRuBtn");
-let activeMicBtn = null;
 const copyBtn = document.getElementById("copyBtn");
 const speakOrigBtn = document.getElementById("speakOrigBtn");
 const speakTransBtn = document.getElementById("speakTransBtn");
@@ -455,7 +454,6 @@ inputField.addEventListener("input", () => {
   autoDetectDirection(inputField.value);
   updateCharLimit();
 });
-
 copyBtn.addEventListener("click", () => {
   if (!outputField.value) return;
   navigator.clipboard.writeText(outputField.value);
@@ -512,13 +510,10 @@ function startVoiceInput(targetDir, btnEl) {
     statusEl.style.color = "rgb(211, 47, 47)";
     return;
   }
-
   if (isRecording && recognition) {
     recognition.stop();
     return;
   }
-
-  // Переключаем направление под выбранный микрофон
   direction = targetDir;
   if (direction === "CN ⇄ RU") {
     dirBtn.textContent = "⇄ Китайский ⇄ Русский";
@@ -527,10 +522,7 @@ function startVoiceInput(targetDir, btnEl) {
     dirBtn.textContent = "⇄ Русский ⇄ Китайский";
     inputField.placeholder = "Введите русский текст...";
   }
-
-  activeMicBtn = btnEl;
   const defaultLabel = (targetDir === "CN ⇄ RU") ? "🎤 CN" : "🎤 RU";
-
   recognition = new SpeechRecognition();
   recognition.lang = (targetDir === "CN ⇄ RU") ? "zh-CN" : "ru-RU";
   recognition.interimResults = true;
@@ -543,7 +535,6 @@ function startVoiceInput(targetDir, btnEl) {
     statusEl.textContent = (targetDir === "CN ⇄ RU") ? "🔴 Говорите по-китайски..." : "🔴 Говорите по-русски...";
     statusEl.style.color = "rgb(211, 47, 47)";
   };
-
   recognition.onresult = (event) => {
     let transcript = "";
     for (let i = 0; i < event.results.length; i++) {
@@ -552,12 +543,10 @@ function startVoiceInput(targetDir, btnEl) {
     inputField.value = transcript;
     updateCharLimit();
   };
-
   recognition.onerror = (event) => {
     statusEl.textContent = "⚠️ Ошибка микрофона: " + event.error;
     statusEl.style.color = "rgb(230, 81, 0)";
   };
-
   recognition.onend = () => {
     isRecording = false;
     btnEl.classList.remove("recording");
@@ -571,28 +560,37 @@ function startVoiceInput(targetDir, btnEl) {
       statusEl.style.color = "rgb(102, 102, 102)";
     }
   };
-
   recognition.start();
 }
 
-micCnBtn.addEventListener("click", () => startVoiceInput("CN ⇄ RU", micCnBtn));
-micRuBtn.addEventListener("click", () => startVoiceInput("RU ⇄ CN", micRuBtn));
-
-const photoBtn = document.getElementById("photoBtn");
+if (micCnBtn) micCnBtn.addEventListener("click", () => startVoiceInput("CN ⇄ RU", micCnBtn));
+if (micRuBtn) micRuBtn.addEventListener("click", () => startVoiceInput("RU ⇄ CN", micRuBtn));
 const photoInput = document.getElementById("photoInput");
+const cameraInput = document.getElementById("cameraInput");
 const photoContainer = document.getElementById("photoContainer");
 const photoPreview = document.getElementById("photoPreview");
 const photoOverlay = document.getElementById("photoOverlay");
 const closePhotoBtn = document.getElementById("closePhotoBtn");
 
-closePhotoBtn.addEventListener("click", () => {
-  photoContainer.style.display = "none";
-  photoOverlay.innerHTML = "";
-  photoInput.value = "";
-});
+if (closePhotoBtn) {
+  closePhotoBtn.addEventListener("click", () => {
+    photoContainer.style.display = "none";
+    photoOverlay.innerHTML = "";
+    if (photoInput) photoInput.value = "";
+    if (cameraInput) cameraInput.value = "";
+  });
+}
+
+function handlePhotoSelect(inputEl) {
+  if (inputEl.files && inputEl.files.length > 0) {
+    processImageFile(inputEl.files[0]);
+  }
+}
 
 function processImageFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
+  statusEl.textContent = "⏳ Загружаю фото...";
+  statusEl.style.color = "rgb(25, 118, 210)";
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = new Image();
@@ -613,7 +611,6 @@ function processImageFile(file) {
       photoOverlay.innerHTML = "";
       photoContainer.style.display = "block";
       statusEl.textContent = "⏳ Перевожу текст на фото...";
-      statusEl.style.color = "rgb(25, 118, 210)";
 
       const proKey = localStorage.getItem("margarita_pro_key") || "";
       try {
@@ -635,14 +632,14 @@ function processImageFile(file) {
             boxEl.style.left = (xmin / 10) + "%";
             boxEl.style.minWidth = Math.max(8, (xmax - xmin) / 10) + "%";
             boxEl.style.maxWidth = "92%";
-            boxEl.style.background = "rgba(255, 255, 255, 0.93)";
+            boxEl.style.background = "rgba(255, 255, 255, 0.94)";
             boxEl.style.color = "#111";
-            boxEl.style.padding = "2px 5px";
+            boxEl.style.padding = "2px 6px";
             boxEl.style.borderRadius = "6px";
-            boxEl.style.fontSize = "clamp(10px, 2.8vw, 14px)";
-            boxEl.style.fontWeight = "600";
+            boxEl.style.fontSize = "clamp(11px, 3vw, 15px)";
+            boxEl.style.fontWeight = "700";
             boxEl.style.lineHeight = "1.2";
-            boxEl.style.boxShadow = "0 1px 4px rgba(0,0,0,0.28)";
+            boxEl.style.boxShadow = "0 2px 6px rgba(0,0,0,0.3)";
             boxEl.style.textAlign = "left";
             photoOverlay.appendChild(boxEl);
             allTexts.push(item.text);
@@ -655,19 +652,13 @@ function processImageFile(file) {
           statusEl.style.color = "rgb(230, 81, 0)";
         }
       } catch (err) {
-        statusEl.textContent = "❌ Ошибка при отправке фото.";
+        statusEl.textContent = "❌ Ошибка при отправке фото: " + err.message;
         statusEl.style.color = "rgb(211, 47, 47)";
       }
     };
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
-}
-
-function handlePhotoSelect(inputEl) {
-  if (inputEl.files && inputEl.files.length > 0) {
-    processImageFile(inputEl.files[0]);
-  }
 }
 
 window.addEventListener("paste", (e) => {
