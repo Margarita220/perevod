@@ -250,7 +250,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <div class="actions">
       <button id="transBtn" class="trans-btn">文A Перевести</button>
-      <button id="micBtn" class="mic-btn" style="width:auto; padding:0 16px; border-radius:28px; font-size:18px; font-weight:700;" title="Голосовой ввод">🎤 CN</button>
+      <button id="micCnBtn" class="mic-btn" style="width:auto; padding:0 14px; border-radius:28px; font-size:15px; font-weight:700;" title="Говорить по-китайски">🎤 CN</button>
+      <button id="micRuBtn" class="mic-btn" style="width:auto; padding:0 14px; border-radius:28px; font-size:15px; font-weight:700;" title="Говорить по-русски">🎤 RU</button>
     </div>
 
     <div id="status" class="status"></div>
@@ -333,7 +334,9 @@ const inputField = document.getElementById("inputField");
 const outputField = document.getElementById("outputField");
 const counter = document.getElementById("counter");
 const transBtn = document.getElementById("transBtn");
-const micBtn = document.getElementById("micBtn");
+const micCnBtn = document.getElementById("micCnBtn");
+const micRuBtn = document.getElementById("micRuBtn");
+let activeMicBtn = null;
 const copyBtn = document.getElementById("copyBtn");
 const speakOrigBtn = document.getElementById("speakOrigBtn");
 const speakTransBtn = document.getElementById("speakTransBtn");
@@ -416,12 +419,6 @@ speakTransBtn.addEventListener("click", () => {
   speakText(outputField.value, lang);
 });
 
-function updateMicLabel() {
-  if (!isRecording) {
-    micBtn.textContent = (direction === "CN ⇄ RU") ? "🎤 CN" : "🎤 RU";
-  }
-}
-
 function autoDetectDirection(text) {
   if (!text || !text.trim()) return;
   const hasChinese = /[\u4e00-\u9fff]/.test(text);
@@ -435,7 +432,6 @@ function autoDetectDirection(text) {
       dirBtn.textContent = "⇄ Русский ⇄ Китайский";
       inputField.placeholder = "Введите русский текст...";
     }
-    updateMicLabel();
   }
 }
 
@@ -462,7 +458,6 @@ dirBtn.addEventListener("click", () => {
     dirBtn.textContent = "⇄ Китайский ⇄ Русский";
     inputField.placeholder = "Введите китайский текст...";
   }
-  updateMicLabel();
   inputField.value = "";
   outputField.value = "";
   statusEl.textContent = "";
@@ -495,7 +490,7 @@ transBtn.addEventListener("click", doTranslate);
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-micBtn.addEventListener("click", () => {
+function startVoiceInput(targetDir, btnEl) {
   if (!SpeechRecognition) {
     statusEl.textContent = "❌ Ваш браузер не поддерживает голосовой ввод.";
     statusEl.style.color = "rgb(211, 47, 47)";
@@ -507,16 +502,29 @@ micBtn.addEventListener("click", () => {
     return;
   }
 
+  // Переключаем направление под выбранный микрофон
+  direction = targetDir;
+  if (direction === "CN ⇄ RU") {
+    dirBtn.textContent = "⇄ Китайский ⇄ Русский";
+    inputField.placeholder = "Введите китайский текст (до 3000 знаков)...";
+  } else {
+    dirBtn.textContent = "⇄ Русский ⇄ Китайский";
+    inputField.placeholder = "Введите русский текст...";
+  }
+
+  activeMicBtn = btnEl;
+  const defaultLabel = (targetDir === "CN ⇄ RU") ? "🎤 CN" : "🎤 RU";
+
   recognition = new SpeechRecognition();
-  recognition.lang = (direction === "CN ⇄ RU") ? "zh-CN" : "ru-RU";
+  recognition.lang = (targetDir === "CN ⇄ RU") ? "zh-CN" : "ru-RU";
   recognition.interimResults = true;
   recognition.continuous = false;
 
   recognition.onstart = () => {
     isRecording = true;
-    micBtn.classList.add("recording");
-    micBtn.textContent = "⏹";
-    statusEl.textContent = "🔴 Говорите сейчас...";
+    btnEl.classList.add("recording");
+    btnEl.textContent = "⏹";
+    statusEl.textContent = (targetDir === "CN ⇄ RU") ? "🔴 Говорите по-китайски..." : "🔴 Говорите по-русски...";
     statusEl.style.color = "rgb(211, 47, 47)";
   };
 
@@ -526,7 +534,6 @@ micBtn.addEventListener("click", () => {
       transcript += event.results.item(i).item(0).transcript;
     }
     inputField.value = transcript;
-    autoDetectDirection(transcript);
     updateCharLimit();
   };
 
@@ -537,12 +544,12 @@ micBtn.addEventListener("click", () => {
 
   recognition.onend = () => {
     isRecording = false;
-    micBtn.classList.remove("recording");
-        updateMicLabel();
+    btnEl.classList.remove("recording");
+    btnEl.textContent = defaultLabel;
     if (inputField.value.trim()) {
       statusEl.textContent = "✅ Речь распознана!";
       statusEl.style.color = "rgb(46, 125, 50)";
-      setTimeout(doTranslate, 500);
+      setTimeout(doTranslate, 400);
     } else {
       statusEl.textContent = "Ничего не распознано. Попробуйте еще раз.";
       statusEl.style.color = "rgb(102, 102, 102)";
@@ -550,7 +557,10 @@ micBtn.addEventListener("click", () => {
   };
 
   recognition.start();
-});
+}
+
+micCnBtn.addEventListener("click", () => startVoiceInput("CN ⇄ RU", micCnBtn));
+micRuBtn.addEventListener("click", () => startVoiceInput("RU ⇄ CN", micRuBtn));
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js");
