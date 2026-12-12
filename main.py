@@ -250,7 +250,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     <div class="actions">
       <button id="transBtn" class="trans-btn">文A Перевести</button>
-      <button id="micBtn" class="mic-btn" title="Голосовой ввод">🎤</button>
+      <button id="micBtn" class="mic-btn" style="width:auto; padding:0 16px; border-radius:28px; font-size:18px; font-weight:700;" title="Голосовой ввод">🎤 CN</button>
     </div>
 
     <div id="status" class="status"></div>
@@ -416,6 +416,12 @@ speakTransBtn.addEventListener("click", () => {
   speakText(outputField.value, lang);
 });
 
+function updateMicLabel() {
+  if (!isRecording) {
+    micBtn.textContent = (direction === "CN ⇄ RU") ? "🎤 CN" : "🎤 RU";
+  }
+}
+
 function autoDetectDirection(text) {
   if (!text || !text.trim()) return;
   const hasChinese = /[\u4e00-\u9fff]/.test(text);
@@ -429,6 +435,7 @@ function autoDetectDirection(text) {
       dirBtn.textContent = "⇄ Русский ⇄ Китайский";
       inputField.placeholder = "Введите русский текст...";
     }
+    updateMicLabel();
   }
 }
 
@@ -436,6 +443,7 @@ inputField.addEventListener("input", () => {
   autoDetectDirection(inputField.value);
   updateCharLimit();
 });
+
 copyBtn.addEventListener("click", () => {
   if (!outputField.value) return;
   navigator.clipboard.writeText(outputField.value);
@@ -454,6 +462,7 @@ dirBtn.addEventListener("click", () => {
     dirBtn.textContent = "⇄ Китайский ⇄ Русский";
     inputField.placeholder = "Введите китайский текст...";
   }
+  updateMicLabel();
   inputField.value = "";
   outputField.value = "";
   statusEl.textContent = "";
@@ -529,7 +538,7 @@ micBtn.addEventListener("click", () => {
   recognition.onend = () => {
     isRecording = false;
     micBtn.classList.remove("recording");
-    micBtn.textContent = "🎤";
+        updateMicLabel();
     if (inputField.value.trim()) {
       statusEl.textContent = "✅ Речь распознана!";
       statusEl.style.color = "rgb(46, 125, 50)";
