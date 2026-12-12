@@ -2,6 +2,7 @@ import edge_tts
 from fastapi.responses import Response
 import csv
 import os
+import json
 import re
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
@@ -246,7 +247,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </div>
 
   <div id="tab-trans" class="tab-content active">
-    <button id="dirBtn" class="dir-btn">⇄ Китайский ⇄ Русский</button>
+        <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+      <button id="dirBtn" class="dir-btn" style="margin-bottom:0;">⇄ Китайский ⇄ Русский</button>
+      <button id="photoBtn" class="dir-btn" style="margin-bottom:0; background:rgb(232, 245, 233); color:rgb(46, 125, 50);">📷 По фото</button>
+    </div>
+    <input type="file" id="photoInput" accept="image/*" style="display:none;">
+    <div id="photoContainer" style="display:none; position:relative; width:100%; margin-bottom:14px; border-radius:14px; overflow:hidden; border:1.5px solid rgb(208, 215, 222);">
+      <img id="photoPreview" style="width:100%; display:block;">
+      <div id="photoOverlay" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;"></div>
+      <button id="closePhotoBtn" type="button" style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.65); color:#fff; border:none; border-radius:50%; width:30px; height:30px; font-size:16px; cursor:pointer;">✕</button>
+    </div>
+
     <textarea id="inputField" maxlength="3000" placeholder="Введите китайский текст (до 3000 знаков)..."></textarea>
     <div id="counter" class="counter">0/3000</div>
 
@@ -564,6 +575,110 @@ function startVoiceInput(targetDir, btnEl) {
 micCnBtn.addEventListener("click", () => startVoiceInput("CN ⇄ RU", micCnBtn));
 micRuBtn.addEventListener("click", () => startVoiceInput("RU ⇄ CN", micRuBtn));
 
+const photoBtn = document.getElementById("photoBtn");
+const photoInput = document.getElementById("photoInput");
+const photoContainer = document.getElementById("photoContainer");
+const photoPreview = document.getElementById("photoPreview");
+const photoOverlay = document.getElementById("photoOverlay");
+const closePhotoBtn = document.getElementById("closePhotoBtn");
+
+photoBtn.addEventListener("click", () => photoInput.click());
+
+closePhotoBtn.addEventListener("click", () => {
+  photoContainer.style.display = "none";
+  photoOverlay.innerHTML = "";
+  photoInput.value = "";
+});
+
+function processImageFile(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = async () => {
+      const maxDim = 768;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      const resizedBase64 = canvas.toDataURL("image/jpeg", 0.80);
+
+      photoPreview.src = resizedBase64;
+      photoOverlay.innerHTML = "";
+      photoContainer.style.display = "block";
+      statusEl.textContent = "⏳ Перевожу текст на фото...";
+      statusEl.style.color = "rgb(25, 118, 210)";
+
+      const proKey = localStorage.getItem("margarita_pro_key") || "";
+      try {
+        const res = await fetch("/translate-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_base64: resizedBase64, direction: direction, pro_key: proKey })
+        });
+        const data = await res.json();
+        if (data.blocks && data.blocks.length > 0) {
+          const allTexts = [];
+          data.blocks.forEach(item => {
+            if (!item.box || item.box.length < 4 || !item.text) return;
+            const [ymin, xmin, ymax, xmax] = item.box;
+            const boxEl = document.createElement("div");
+            boxEl.textContent = item.text;
+            boxEl.style.position = "absolute";
+            boxEl.style.top = (ymin / 10) + "%";
+            boxEl.style.left = (xmin / 10) + "%";
+            boxEl.style.minWidth = Math.max(8, (xmax - xmin) / 10) + "%";
+            boxEl.style.maxWidth = "92%";
+            boxEl.style.background = "rgba(255, 255, 255, 0.93)";
+            boxEl.style.color = "#111";
+            boxEl.style.padding = "2px 5px";
+            boxEl.style.borderRadius = "6px";
+            boxEl.style.fontSize = "clamp(10px, 2.8vw, 14px)";
+            boxEl.style.fontWeight = "600";
+            boxEl.style.lineHeight = "1.2";
+            boxEl.style.boxShadow = "0 1px 4px rgba(0,0,0,0.28)";
+            boxEl.style.textAlign = "left";
+            photoOverlay.appendChild(boxEl);
+            allTexts.push(item.text);
+          });
+          outputField.value = allTexts.join("\n");
+          statusEl.textContent = "✅ Текст на фото переведён!";
+          statusEl.style.color = "rgb(46, 125, 50)";
+        } else {
+          statusEl.textContent = data.error ? ("⚠️ " + data.error) : "Текст на фото не найден.";
+          statusEl.style.color = "rgb(230, 81, 0)";
+        }
+      } catch (err) {
+        statusEl.textContent = "❌ Ошибка при отправке фото.";
+        statusEl.style.color = "rgb(211, 47, 47)";
+      }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+photoInput.addEventListener("change", (e) => {
+  if (e.target.files && e.target.files.length > 0) {
+    processImageFile(e.target.files[0]);
+  }
+});
+
+window.addEventListener("paste", (e) => {
+  const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].type.indexOf("image") !== -1) {
+      processImageFile(items[i].getAsFile());
+      break;
+    }
+  }
+});
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js");
 }
@@ -691,6 +806,49 @@ async def translate_get(text: str, direction: str, pro_key: str = ""):
 async def translate_post(req: TranslateRequest):
     result = hybrid_translate(req.text, req.direction, req.pro_key)
     return {"translation": result}
+
+class ImageTranslateRequest(BaseModel):
+    image_base64: str
+    direction: str = "CN ⇄ RU"
+    pro_key: str = ""
+
+@app.post("/translate-image")
+async def translate_image_post(req: ImageTranslateRequest):
+    clean_key = req.pro_key.strip()
+    is_pro = clean_key in PRO_KEYS
+    dict_filename = PRO_KEYS[clean_key] if is_pro else "dictionary.csv"
+    pairs = load_dictionary_pairs(dict_filename)
+    dict_text = "\n".join([f"- {cn} = {ru}" for cn, ru in pairs])
+
+    prompt = (
+        "Ты визуальный переводчик по фото. Найди на изображении все текстовые надписи, вывески, этикетки или фразы. "
+        "Если текст на китайском — переведи на русский (обязательно используй словарь ниже, без пиньиня). "
+        "Если текст на русском — переведи на упрощённый китайский (без пиньиня). "
+        "Верни ТОЛЬКО валидный JSON строго в таком формате без markdown и пояснений:\n"
+        '{"blocks": [{"text": "перевод", "box": [ymin, xmin, ymax, xmax]}]}\n'
+        "где box — координаты рамки текста на картинке в масштабе от 0 до 1000.\n\n"
+        f"Словарь терминов:\n{dict_text}"
+    )
+
+    try:
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": req.image_base64}}
+                    ]
+                }
+            ],
+            temperature=0.1,
+        )
+        raw = next(iter(response.choices)).message.content.strip()
+        raw = raw.replace("```json", "").replace("```", "").strip()
+        return json.loads(raw)
+    except Exception as e:
+        return {"blocks": [], "error": str(e)}
 
 if __name__ == "__main__":
     import uvicorn
