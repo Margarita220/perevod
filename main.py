@@ -89,8 +89,10 @@ def load_dictionary_pairs(filename: str = "dictionary.csv"):
 
 def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
     cleaned_text = text.strip()
-    if not cleaned_text:
+        if not cleaned_text:
         return ""
+    has_chinese = bool(re.search(r'[\u4e00-\u9fff]', cleaned_text))
+    direction = "CN ⇄ RU" if has_chinese else "RU ⇄ CN"
 
     clean_key = pro_key.strip()
     is_pro = clean_key in PRO_KEYS
@@ -414,10 +416,26 @@ speakTransBtn.addEventListener("click", () => {
   speakText(outputField.value, lang);
 });
 
+function autoDetectDirection(text) {
+  if (!text || !text.trim()) return;
+  const hasChinese = /[\u4e00-\u9fff]/.test(text);
+  const newDir = hasChinese ? "CN ⇄ RU" : "RU ⇄ CN";
+  if (direction !== newDir) {
+    direction = newDir;
+    if (direction === "CN ⇄ RU") {
+      dirBtn.textContent = "⇄ Китайский ⇄ Русский";
+      inputField.placeholder = "Введите китайский текст (до 3000 знаков)...";
+    } else {
+      dirBtn.textContent = "⇄ Русский ⇄ Китайский";
+      inputField.placeholder = "Введите русский текст...";
+    }
+  }
+}
+
 inputField.addEventListener("input", () => {
+  autoDetectDirection(inputField.value);
   updateCharLimit();
 });
-
 copyBtn.addEventListener("click", () => {
   if (!outputField.value) return;
   navigator.clipboard.writeText(outputField.value);
@@ -499,6 +517,7 @@ micBtn.addEventListener("click", () => {
       transcript += event.results.item(i).item(0).transcript;
     }
     inputField.value = transcript;
+    autoDetectDirection(transcript);
     updateCharLimit();
   };
 
