@@ -827,7 +827,27 @@ function processImageFile(file) {
         });
         const data = await res.json();
         if (data.blocks && data.blocks.length > 0) {
-          currentPhotoBlocks = data.blocks;
+          const wordBlocks = [];
+          data.blocks.forEach(b => {
+            if (!b.box || b.box.length < 4) return;
+            const [ymin, xmin, ymax, xmax] = b.box;
+            const origStr = (b.orig || b.text || "").trim();
+            const isCn = /[\u4e00-\u9fff]/.test(origStr);
+            const words = isCn ? origStr.split("") : origStr.split(/\s+/);
+            const totalLen = Math.max(1, origStr.length);
+            let curX = xmin;
+            words.forEach(w => {
+              if (!w) return;
+              const partW = ((xmax - xmin) * (w.length / totalLen));
+              wordBlocks.push({
+                orig: w,
+                text: b.text,
+                box: [ymin, Math.round(curX), ymax, Math.round(curX + partW)]
+              });
+              curX += partW + ((xmax - xmin) * (isCn ? 0 : 1 / totalLen));
+            });
+          });
+          currentPhotoBlocks = wordBlocks.length > 0 ? wordBlocks : data.blocks;
           renderPhotoBoxes();
           updateSelectedTranslation();
         } else {
@@ -1003,12 +1023,12 @@ async def translate_image_post(req: ImageTranslateRequest):
         else "Переводи весь найденный текст на УПРОЩЁННЫЙ КИТАЙСКИЙ язык (без пиньиня)."
     )
 
-    prompt = (
-        f"Ты визуальный OCR-переводчик. Найди на изображении весь текст. {target_info} "
-        "Обязательно используй словарь ниже. Разбей текст на отдельные слова или короткие фразы (по 1-2 слова или иероглифа) и для каждого укажи точные координаты рамки. "
-        "Верни ТОЛЬКО валидный JSON строго в таком формате без markdown и пояснений:\n"
-        '{"blocks": [{"orig": "исходное слово", "text": "перевод", "box": [ymin, xmin, ymax, xmax]}]}\n'
-        "где box — координаты рамки слова на картинке от 0 до 1000.\n\n"
+        prompt = (
+        f"Ты визуальный OCR-переводчик. Найди на изображении весь текст построчно. {target_info} "
+        "Обязательно используй словарь ниже. Для каждой текстовой строки верни исходный текст, перевод и координаты рамки строки. "
+        "Верни ТОЛЬКО валидный JSON строго в таком формате без markdown:\n"
+        '{"blocks": [{"orig": "исходная строка", "text": "перевод строки", "box": [ymin, xmin, ymax, xmax]}]}\n'
+        "где box — координаты рамки строки на картинке от 0 до 1000.\n\n"
         f"Словарь терминов:\n{dict_text}"
     )
 
@@ -1025,6 +1045,7 @@ async def translate_image_post(req: ImageTranslateRequest):
                 }
             ],
             temperature=0.1,
+            max_tokens=2000,
         )
         raw = next(iter(response.choices)).message.content.strip()
         raw = raw.replace("```json", "").replace("```", "").strip()
