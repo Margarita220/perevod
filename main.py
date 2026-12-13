@@ -110,7 +110,7 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
         system_prompt = (
             "Ты профессиональный переводчик с китайского на русский. "
             "Обязательно используй термины из словаря ниже, если они встречаются в тексте. "
-            "Никогда не оставляй китайские иероглифы в русском переводе — переводи абсолютно все слова на русский язык (например, 报价单 = коммерческое предложение). "
+            "Никогда не оставляй китайские иероглифы и английские слова в русском переводе — переводи абсолютно все слова только на чистый русский язык (например, 报价单 = коммерческое предложение). "
             "Китайские имена и фамилии транскрибируй на русский язык строго по системе Палладия (например, 王伟 = Ван Вэй, 习近平 = Си Цзиньпин), не переводи их дословно. "
             "Выводи ТОЛЬКО готовый естественный перевод на русский язык без комментариев и пиньиня.\n\n"
             f"Словарь терминов:\n{dict_text}"
@@ -463,7 +463,8 @@ inputField.addEventListener("input", () => {
 });
 copyBtn.addEventListener("click", () => {
   if (!outputField.dataset.raw) return;
-  navigator.clipboard.writeText(outputField.dataset.raw);
+  const textToCopy = outputField.dataset.raw.split("\n(")[0].trim();
+  navigator.clipboard.writeText(textToCopy);
   const oldText = copyBtn.textContent;
   copyBtn.textContent = "✅ Скопировано!";
   setTimeout(() => { copyBtn.textContent = oldText; }, 1500);
