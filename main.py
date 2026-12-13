@@ -668,12 +668,17 @@ function renderPhotoBoxes() {
       const isSel = selectedIndices.has(idx);
       boxEl.style.background = isSel ? "rgba(33, 150, 243, 0.42)" : "rgba(255, 255, 255, 0.14)";
       boxEl.style.border = isSel ? "2px solid #2196f3" : "1px dashed rgba(255, 255, 255, 0.65)";
-    } else {
+        } else {
+      if (idx > 0 && Math.abs(currentPhotoBlocks[idx - 1].box[0] - ymin) < 10) {
+        return;
+      }
       boxEl.textContent = item.text || "";
+      boxEl.style.left = "3%";
+      boxEl.style.width = "94%";
       boxEl.style.background = "rgba(255, 255, 255, 0.95)";
       boxEl.style.color = "#111";
-      boxEl.style.padding = "1px 4px";
-      boxEl.style.fontSize = "clamp(10px, 2.6vw, 14px)";
+      boxEl.style.padding = "2px 6px";
+      boxEl.style.fontSize = "clamp(11px, 2.8vw, 15px)";
       boxEl.style.fontWeight = "700";
       boxEl.style.display = "flex";
       boxEl.style.alignItems = "center";
@@ -832,19 +837,34 @@ function processImageFile(file) {
             if (!b.box || b.box.length < 4) return;
             const [ymin, xmin, ymax, xmax] = b.box;
             const origStr = (b.orig || b.text || "").trim();
-            const isCn = /[\u4e00-\u9fff]/.test(origStr);
-            const words = isCn ? origStr.split("") : origStr.split(/\s+/);
-            const totalLen = Math.max(1, origStr.length);
-            let curX = xmin;
-            words.forEach(w => {
-              if (!w) return;
-              const partW = ((xmax - xmin) * (w.length / totalLen));
-              wordBlocks.push({
-                orig: w,
-                text: b.text,
-                box: [ymin, Math.round(curX), ymax, Math.round(curX + partW)]
+            const rawLines = origStr.split(/\n+/).filter(Boolean);
+            const estLines = Math.max(rawLines.length, Math.round((ymax - ymin) / 55));
+            let lines = rawLines;
+            if (rawLines.length === 1 && estLines > 1) {
+              const step = Math.ceil(origStr.length / estLines);
+              lines = [];
+              for (let k = 0; k < origStr.length; k += step) {
+                lines.push(origStr.slice(k, k + step).trim());
+              }
+            }
+            const lineH = (ymax - ymin) / Math.max(1, lines.length);
+            lines.forEach((lineStr, lineIdx) => {
+              const lYmin = ymin + lineIdx * lineH;
+              const lYmax = lYmin + lineH * 0.92;
+              const isCn = /[\u4e00-\u9fff]/.test(lineStr);
+              const words = isCn ? lineStr.split("") : lineStr.split(/\s+/);
+              const totalLen = Math.max(1, lineStr.length);
+              let curX = xmin;
+              words.forEach(w => {
+                if (!w) return;
+                const partW = (xmax - xmin) * (w.length / totalLen);
+                wordBlocks.push({
+                  orig: w,
+                  text: b.text,
+                  box: [Math.round(lYmin), Math.round(curX), Math.round(lYmax), Math.round(curX + partW)]
+                });
+                curX += partW + ((xmax - xmin) * (isCn ? 0 : 1 / totalLen));
               });
-              curX += partW + ((xmax - xmin) * (isCn ? 0 : 1 / totalLen));
             });
           });
           currentPhotoBlocks = wordBlocks.length > 0 ? wordBlocks : data.blocks;
@@ -1024,11 +1044,11 @@ async def translate_image_post(req: ImageTranslateRequest):
     )
 
     prompt = (
-        f"Ты визуальный OCR-переводчик. Найди на изображении весь текст построчно. {target_info} "
-        "Обязательно используй словарь ниже. Для каждой текстовой строки верни исходный текст, перевод и координаты рамки строки. "
+            prompt = (
+        f"Ты визуальный OCR-переводчик. {target_info} Обязательно используй словарь ниже. "
+        "ВАЖНО: НИКОГДА не объединяй несколько строк в один блок! Каждая визуальная строчка текста на фото должна быть ОТДЕЛЬНЫМ элементом в списке blocks со своими точными координатами [ymin, xmin, ymax, xmax] по высоте этой одной строки. "
         "Верни ТОЛЬКО валидный JSON строго в таком формате без markdown:\n"
-        '{"blocks": [{"orig": "исходная строка", "text": "перевод строки", "box": [ymin, xmin, ymax, xmax]}]}\n'
-        "где box — координаты рамки строки на картинке от 0 до 1000.\n\n"
+        '{"blocks": [{"orig": "текст одной строки", "text": "перевод этой строки", "box": [ymin, xmin, ymax, xmax]}]}\n\n'
         f"Словарь терминов:\n{dict_text}"
     )
 
