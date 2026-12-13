@@ -140,7 +140,7 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
         "где box — точные координаты прямоугольника исходного текста от 0 до 1000.\n\n"
         f"Словарь терминов:\n{dict_text}"
     )
-        try:
+    try:
             response = client.chat.completions.create(
                 model=MODEL_NAME,
                 messages=[
@@ -152,7 +152,7 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
             cn_translation = next(iter(response.choices)).message.content.strip()
             py = get_pinyin(cn_translation)
             return f"{cn_translation}\n({py})" if py else cn_translation
-        except Exception as e:
+    except Exception as e:
             return f"Ошибка API: {e}"
 
     else:
