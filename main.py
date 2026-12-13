@@ -95,38 +95,27 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
     has_chinese = bool(re.search(r'[\u4e00-\u9fff]', cleaned_text))
     direction = "CN ⇄ RU" if has_chinese else "RU ⇄ CN"
     clean_key = pro_key.strip()
-
     is_pro = clean_key in PRO_KEYS
-
-    if not is_pro and len(cleaned_text) > 3000:
-        return "Превышен лимит бесплатного тарифа (3000 знаков). Введите PRO-ключ во вкладке «PRO-ключ»."
-
     dict_filename = PRO_KEYS[clean_key] if is_pro else "dictionary.csv"
     pairs = load_dictionary_pairs(dict_filename)
-
-    match_clean = (
-        cleaned_text.lower()
-        .replace("。", "")
-        .replace("，", "")
-        .replace("？", "")
-        .replace("！", "")
-        .replace(".", "")
-        .replace(",", "")
-        .replace("?", "")
-        .replace("!", "")
-        .strip()
-    )
+    match_clean = cleaned_text.lower()
 
     if direction == "CN ⇄ RU":
         if match_clean in SIMPLE_CN_TO_RU:
             return SIMPLE_CN_TO_RU[match_clean]
-
         for cn_term, ru_full in pairs:
             if match_clean == cn_term.lower():
                 return ru_full
-
-    dict_text = "\n".join([f"- {cn} = {ru}" for cn, ru in pairs])
-    try:
+        dict_text = "\n".join([f"- {cn} = {ru}" for cn, ru in pairs])
+        system_prompt = (
+            "Ты профессиональный переводчик с китайского на русский. "
+            "Обязательно используй термины из словаря ниже, если они встречаются в тексте. "
+            "Никогда не оставляй китайские иероглифы в русском переводе — переводи абсолютно все слова на русский язык (например, 报价单 = коммерческое предложение). "
+            "Китайские имена и фамилии транскрибируй на русский язык строго по системе Палладия (например, 王伟 = Ван Вэй, 习近平 = Си Цзиньпин), не переводи их дословно. "
+            "Выводи ТОЛЬКО готовый естественный перевод на русский язык без комментариев и пиньиня.\n\n"
+            f"Словарь терминов:\n{dict_text}"
+        )
+        try:
             response = client.chat.completions.create(
                 model=MODEL_NAME,
                 messages=[
@@ -135,10 +124,8 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
                 ],
                 temperature=0.2,
             )
-            cn_translation = next(iter(response.choices)).message.content.strip()
-            py = get_pinyin(cn_translation)
-            return f"{cn_translation}\n({py})" if py else cn_translation
-    except Exception as e:
+            return next(iter(response.choices)).message.content.strip()
+        except Exception as e:
             return f"Ошибка API: {e}"
     else:
         if match_clean in SIMPLE_RU_TO_CN:
@@ -656,12 +643,27 @@ function processImageFile(file) {
               wordsMode = true;
               const sourceText = (item.orig || item.text).trim();
               const hasCn = /[\u4e00-\u9fff]/.test(sourceText);
-              // Разбиваем китайский по иероглифам, а русский по словам
               const tokens = hasCn
                 ? sourceText.replace(/[^\u4e00-\u9fff]/g, "").split("")
                 : sourceText.split(/\s+/);
 
               boxEl.innerHTML = "";
+              const backBtn = document.createElement("span");
+              backBtn.textContent = "🔄 Весь перевод";
+              backBtn.style.background = "rgb(255, 213, 79)";
+              backBtn.style.color = "#111";
+              backBtn.style.padding = "2px 8px";
+              backBtn.style.borderRadius = "6px";
+              backBtn.style.fontSize = "12px";
+              backBtn.style.fontWeight = "700";
+              backBtn.addEventListener("click", (eb) => {
+                eb.stopPropagation();
+                wordsMode = false;
+                boxEl.innerHTML = "";
+                boxEl.textContent = item.text;
+              });
+              boxEl.appendChild(backBtn);
+
               tokens.forEach(tok => {
                 const cleanTok = tok.replace(/[.,!?;:«»"()]/g, "").trim();
                 if (!cleanTok) return;
