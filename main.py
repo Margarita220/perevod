@@ -254,13 +254,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
     <input type="file" id="photoInput" accept="image/*" onchange="handlePhotoSelect(this)" style="position:absolute; left:-9999px; opacity:0;">
     <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="handlePhotoSelect(this)" style="position:absolute; left:-9999px; opacity:0;">
-
     <div id="photoContainer" style="display:none; position:relative; width:100%; margin-bottom:14px; border-radius:14px; overflow:hidden; border:1.5px solid rgb(208, 215, 222);">
       <img id="photoPreview" style="width:100%; display:block;">
       <div id="photoOverlay" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;"></div>
       <button id="closePhotoBtn" type="button" style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.65); color:#fff; border:none; border-radius:50%; width:30px; height:30px; font-size:16px; cursor:pointer;">✕</button>
     </div>
-
+    
     <textarea id="inputField" maxlength="3000" placeholder="Введите китайский текст (до 3000 знаков)..."></textarea>
     <div id="counter" class="counter">0/3000</div>
 
@@ -339,7 +338,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 """
 
 HTML_PAGE = HTML_TEMPLATE.replace("PUT_REVIEWS_HERE", REVIEWS_URL)
-HTML_SCRIPT = """<script>
+HTML_SCRIPT = r"""<script>
 let direction = "CN ⇄ RU";
 let isRecording = false;
 let recognition = null;
@@ -476,7 +475,7 @@ dirBtn.addEventListener("click", () => {
   const oldOutput = outputField.value.trim();
 
   if (oldOutput && oldOutput !== "Перевод..." && !oldOutput.startsWith("Ошибка")) {
-    const cleanOutput = (direction === "CN ⇄ RU") ? oldOutput.split("\\n(")[0].trim() : oldOutput;
+    const cleanOutput = (direction === "CN ⇄ RU") ? oldOutput.split("\n(")[0].trim() : oldOutput;
     inputField.value = cleanOutput;
     outputField.value = oldInput;
     updateCharLimit();
@@ -655,7 +654,7 @@ function processImageFile(file) {
             photoOverlay.appendChild(boxEl);
             allTexts.push(item.text);
           });
-          outputField.value = allTexts.join("\\n");
+          outputField.value = allTexts.join("\n");
           statusEl.textContent = "✅ Текст на фото переведён!";
           statusEl.style.color = "rgb(46, 125, 50)";
         } else {
