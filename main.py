@@ -635,22 +635,27 @@ function processImageFile(file) {
           data.blocks.forEach(item => {
             if (!item.box || item.box.length < 4 || !item.text) return;
             const [ymin, xmin, ymax, xmax] = item.box;
+            const boxH = Math.max(3, (ymax - ymin) / 10);
+            const boxW = Math.max(8, (xmax - xmin) / 10);
             const boxEl = document.createElement("div");
             boxEl.textContent = item.text;
             boxEl.style.position = "absolute";
             boxEl.style.top = (ymin / 10) + "%";
             boxEl.style.left = (xmin / 10) + "%";
-            boxEl.style.minWidth = Math.max(8, (xmax - xmin) / 10) + "%";
-            boxEl.style.maxWidth = "92%";
-            boxEl.style.background = "rgba(255, 255, 255, 0.94)";
+            boxEl.style.width = Math.min(98 - (xmin / 10), boxW + 2) + "%";
+            boxEl.style.minHeight = boxH + "%";
+            boxEl.style.background = "rgba(255, 255, 255, 0.97)";
             boxEl.style.color = "#111";
-            boxEl.style.padding = "2px 6px";
-            boxEl.style.borderRadius = "6px";
-            boxEl.style.fontSize = "clamp(11px, 3vw, 15px)";
-            boxEl.style.fontWeight = "700";
-            boxEl.style.lineHeight = "1.2";
-            boxEl.style.boxShadow = "0 2px 6px rgba(0,0,0,0.3)";
+            boxEl.style.padding = "2px 4px";
+            boxEl.style.borderRadius = "4px";
+            boxEl.style.fontSize = "clamp(10px, 2.7vw, 14px)";
+            boxEl.style.fontWeight = "600";
+            boxEl.style.lineHeight = "1.18";
+            boxEl.style.display = "flex";
+            boxEl.style.alignItems = "center";
+            boxEl.style.boxShadow = "0 1px 4px rgba(0,0,0,0.25)";
             boxEl.style.textAlign = "left";
+            boxEl.style.wordBreak = "break-word";
             photoOverlay.appendChild(boxEl);
             allTexts.push(item.text);
           });
@@ -822,13 +827,19 @@ async def translate_image_post(req: ImageTranslateRequest):
     pairs = load_dictionary_pairs(dict_filename)
     dict_text = "\n".join([f"- {cn} = {ru}" for cn, ru in pairs])
 
+       target_info = (
+        "Переводи весь найденный текст на РУССКИЙ язык (без пиньиня)."
+        if req.direction == "CN ⇄ RU"
+        else "Переводи весь найденный текст на УПРОЩЁННЫЙ КИТАЙСКИЙ язык (без пиньиня)."
+    )
+
     prompt = (
-        "Ты визуальный переводчик по фото. Найди на изображении все текстовые надписи, вывески, этикетки или фразы. "
-        "Если текст на китайском — переведи на русский (обязательно используй словарь ниже, без пиньиня). "
-        "Если текст на русском — переведи на упрощённый китайский (без пиньиня). "
+        f"Ты визуальный OCR-переводчик. Найди на изображении АБСОЛЮТНО ВСЕ текстовые строки, абзацы, вывески и надписи (не пропускай ни одной строки). "
+        f"{target_info} Обязательно используй словарь ниже, если встречаются термины. "
+        "Разбивай длинный текст на отдельные строки или абзацы, чтобы у каждой строки были свои точные координаты рамки. "
         "Верни ТОЛЬКО валидный JSON строго в таком формате без markdown и пояснений:\n"
-        '{"blocks": [{"text": "перевод", "box": [ymin, xmin, ymax, xmax]}]}\n'
-        "где box — координаты рамки текста на картинке в масштабе от 0 до 1000.\n\n"
+        '{"blocks": [{"text": "перевод блока", "box": [ymin, xmin, ymax, xmax]}]}\n'
+        "где box — точные координаты прямоугольника исходного текста от 0 до 1000.\n\n"
         f"Словарь терминов:\n{dict_text}"
     )
 
