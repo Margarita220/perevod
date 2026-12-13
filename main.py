@@ -278,29 +278,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <button type="button" id="copyOrderBtn" class="primary-btn" onclick="navigator.clipboard.writeText('Почта: volkova.margo201@gmail.com\\n\\n' + document.getElementById('orderTemplate').innerText); this.textContent='✅ Почта и шаблон скопированы!'; setTimeout(() => { this.textContent='📋 Скопировать почту и шаблон'; }, 2000);">📋 Скопировать почту и шаблон</button>
   </div>
 
-  <div id="tab-pro" class="tab-content">
-    <div class="tariff-card">
-      <div class="tariff-title"><span>Активация персонального доступа</span></div>
-      <div class="tariff-desc" style="margin-bottom:12px;">Введите ваш уникальный ключ доступа, чтобы снять лимит 3 000 символов и подключить индивидуальный словарь компании.</div>
-      <input type="text" id="proKeyInput" placeholder="Например: DEMO-PRO-2026">
-      <button class="primary-btn" onclick="saveProKey()">Активировать ключ</button>
-      <div id="proStatus" class="status" style="margin-top:10px; font-weight:600;"></div>
-    </div>
-  </div>
-
-  <div id="tab-reviews" class="tab-content">
-    <div class="tariff-card" style="text-align:center;">
-      <div class="tariff-title" style="justify-content:center;"><span>Результаты апробации и отзывы</span></div>
-      <div class="tariff-desc" style="margin-bottom:14px;">
-        Переводчик прошел тестирование в реальных рабочих задачах специалистов по закупкам (REDMOND), врачей, регионоведов и туристов в КНР.
+    <div id="tab-pro" class="tab-content">
+      <div style="text-align:left; background:rgb(248, 250, 252); padding:16px; border-radius:14px; border:1.5px solid rgb(208, 215, 222); margin-bottom:14px;">
+        <div style="font-weight:700; font-size:16px; margin-bottom:8px; color:#111;">🔑 Активация корпоративного PRO-ключа</div>
+        <div style="font-size:14px; color:#555; margin-bottom:12px; line-height:1.4;">Введите персональный ключ компании, чтобы снять ограничение в 3000 знаков и подключить отраслевой словарь терминов.</div>
+        <input type="text" id="proKeyInput" placeholder="Введите PRO-ключ (например, DEMO-PRO-2026)..." style="width:100%; padding:12px 14px; border:1.5px solid rgb(208, 215, 222); border-radius:12px; font-size:15px; margin-bottom:10px; box-sizing:border-box;">
+        <button type="button" onclick="saveProKey()" class="primary-btn" style="width:100%;">Активировать ключ</button>
+        <div id="proStatus" style="margin-top:10px; font-size:13px; font-weight:600; color:rgb(85, 85, 85);">Сейчас используется бесплатный тариф (до 3000 знаков).</div>
       </div>
-      <a href="PUT_REVIEWS_HERE" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-        <button type="button" class="primary-btn" style="background:rgb(46, 125, 50);">Открыть презентацию с отзывами (Яндекс Диск)</button>
-      </a>
+    </div>
+
+    <div id="tab-reviews" class="tab-content">
+      <div style="text-align:left; background:rgb(248, 250, 252); padding:16px; border-radius:14px; border:1.5px solid rgb(208, 215, 222);">
+        <div style="font-weight:700; font-size:16px; margin-bottom:8px; color:#111;">⭐ Отзывы и оценки пользователей</div>
+        <div style="font-size:14px; color:#555; margin-bottom:14px; line-height:1.4;">Ознакомьтесь с реальными отзывами пользователей и результатами тестирования переводчика или оставьте свой отзыв.</div>
+        <a href="https://disk.yandex.ru/i/urd6oP05FFBKiQ" id="reviewsLink" target="_blank" style="display:block; text-align:center; background:rgb(25, 118, 210); color:#fff; text-decoration:none; padding:12px 16px; border-radius:12px; font-weight:700; font-size:15px;">📂 Открыть отзывы на Яндекс Диске</a>
+      </div>
     </div>
   </div>
-</div>
 """
+
 
 HTML_PAGE = HTML_TEMPLATE.replace("PUT_REVIEWS_HERE", REVIEWS_URL)
 HTML_SCRIPT = r"""<script>
