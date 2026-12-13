@@ -207,7 +207,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .status { font-size: 13px; min-height: 20px; margin-bottom: 10px; color: rgb(85, 85, 85); }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,82,82,0.6); } 70% { box-shadow: 0 0 0 14px rgba(255,82,82,0); } 100% { box-shadow: 0 0 0 0 rgba(255,82,82,0); } }
 </style>
-<script src="https://unpkg.com"></script>
 </head>
 <body>
 <div class="container">
@@ -800,6 +799,17 @@ function handlePhotoSelect(inputEl) {
 
 async function processImageFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
+  if (!window.Tesseract) {
+    photoSelectedTrans.textContent = "⏳ Подключаю модуль сканирования...";
+    photoContainer.style.display = "flex";
+    await new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://jsdelivr.net" + "/npm/tesseract.js@5/dist/tesseract.min.js";
+      s.onload = resolve;
+      s.onerror = () => reject(new Error("Не удалось загрузить OCR-модуль"));
+      document.head.appendChild(s);
+    });
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = new Image();
