@@ -154,18 +154,15 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
             return f"{cn_translation}\n({py})" if py else cn_translation
     except Exception as e:
             return f"Ошибка API: {e}"
-
     else:
         if match_clean in SIMPLE_RU_TO_CN:
             cn_res = SIMPLE_RU_TO_CN[match_clean]
             py = get_pinyin(cn_res)
             return f"{cn_res}\n({py})"
-
         for cn_term, ru_full in pairs:
             ru_short = next(iter(next(iter(ru_full.split("("))).split("/"))).strip().lower()
             if match_clean == ru_short:
                 return f"{cn_term}\n({get_pinyin(cn_term)})"
-
         dict_text = "\n".join([f"- {ru} = {cn}" for cn, ru in pairs])
         system_prompt = (
             "Ты профессиональный переводчик с русского языка на деловой и разговорный китайский язык (упрощенные иероглифы). "
@@ -175,7 +172,6 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
             "Выводи ТОЛЬКО готовый китайский перевод без комментариев и без пиньиня.\n\n"
             f"Словарь терминов:\n{dict_text}"
         )
-
         try:
             response = client.chat.completions.create(
                 model=MODEL_NAME,
