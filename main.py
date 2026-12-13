@@ -207,7 +207,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .status { font-size: 13px; min-height: 20px; margin-bottom: 10px; color: rgb(85, 85, 85); }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,82,82,0.6); } 70% { box-shadow: 0 0 0 14px rgba(255,82,82,0); } 100% { box-shadow: 0 0 0 0 rgba(255,82,82,0); } }
 </style>
-<script src="https://jsdelivr.net"></script>
+<script src="https://unpkg.com"></script>
 </head>
 <body>
 <div class="container">
