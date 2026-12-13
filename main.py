@@ -277,7 +277,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 (Прикрепите CSV-словарь при наличии)</div>
       <button type="button" id="copyOrderBtn" class="primary-btn" onclick="navigator.clipboard.writeText('Почта: volkova.margo201@gmail.com\\n\\n' + document.getElementById('orderTemplate').innerText); this.textContent='✅ Почта и шаблон скопированы!'; setTimeout(() => { this.textContent='📋 Скопировать почту и шаблон'; }, 2000);">📋 Скопировать почту и шаблон</button>
   </div>
-
+</div>
     <div id="tab-pro" class="tab-content">
       <div style="text-align:left; background:rgb(248, 250, 252); padding:16px; border-radius:14px; border:1.5px solid rgb(208, 215, 222); margin-bottom:14px;">
         <div style="font-weight:700; font-size:16px; margin-bottom:8px; color:#111;">🔑 Активация корпоративного PRO-ключа</div>
