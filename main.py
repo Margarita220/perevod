@@ -227,10 +227,32 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
     <input type="file" id="photoInput" accept="image/*" onchange="handlePhotoSelect(this)" style="position:absolute; left:-9999px; opacity:0;">
     <input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="handlePhotoSelect(this)" style="position:absolute; left:-9999px; opacity:0;">
-    <div id="photoContainer" style="display:none; position:relative; width:100%; margin-bottom:14px; border-radius:14px; overflow:hidden; border:1.5px solid rgb(208, 215, 222);">
-      <img id="photoPreview" style="width:100%; display:block;">
-      <div id="photoOverlay" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;"></div>
-      <button id="closePhotoBtn" type="button" style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.65); color:#fff; border:none; border-radius:50%; width:30px; height:30px; font-size:16px; cursor:pointer;">✕</button>
+    <div id="photoContainer" style="display:none; position:fixed; inset:0; z-index:9999; background:#000; flex-direction:column; justify-content:space-between; touch-action:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:rgba(0,0,0,0.85); color:#fff; z-index:10;">
+        <div style="display:flex; gap:8px;">
+          <button id="modeSelectBtn" type="button" style="background:rgb(25, 118, 210); color:#fff; border:none; border-radius:16px; padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer;">👆 Выделить пальцем</button>
+          <button id="modeOverlayBtn" type="button" style="background:rgba(255,255,255,0.2); color:#fff; border:none; border-radius:16px; padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer;">🔤 Весь перевод</button>
+        </div>
+        <button id="closePhotoBtn" type="button" style="background:rgba(255,255,255,0.2); color:#fff; border:none; border-radius:50%; width:34px; height:34px; font-size:18px; cursor:pointer;">✕</button>
+      </div>
+
+      <div id="photoStage" style="position:relative; flex:1; display:flex; align-items:center; justify-content:center; overflow:hidden; width:100%;">
+        <div id="photoWrapper" style="position:relative; display:inline-block; max-width:100%; max-height:100%;">
+          <img id="photoPreview" style="display:block; max-width:100vw; max-height:70vh; object-fit:contain; user-select:none; -webkit-user-drag:none;">
+          <div id="photoOverlay" style="position:absolute; inset:0; user-select:none;"></div>
+        </div>
+      </div>
+
+      <div id="photoSheet" style="background:#fff; border-radius:18px 18px 0 0; padding:14px 16px 20px; box-shadow:0 -4px 16px rgba(0,0,0,0.4); z-index:10; max-height:28vh; overflow-y:auto;">
+        <div id="photoSheetHint" style="font-size:12px; color:#666; margin-bottom:6px;">Нажмите на слово или проведите пальцем по нескольким словам на фото</div>
+        <div id="photoSelectedOrig" style="font-size:14px; color:#555; margin-bottom:4px; font-weight:600;"></div>
+        <div id="photoSelectedTrans" style="font-size:18px; color:#111; font-weight:700; line-height:1.35;">⏳ Распознаю текст...</div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button id="photoSpeakBtn" type="button" style="background:rgb(232, 245, 233); color:rgb(46, 125, 50); border:none; border-radius:12px; padding:8px 14px; font-size:14px; font-weight:700; cursor:pointer;">🔊 Озвучить</button>
+          <button id="photoToMainBtn" type="button" style="background:rgb(227, 242, 253); color:rgb(21, 101, 192); border:none; border-radius:12px; padding:8px 14px; font-size:14px; font-weight:700; cursor:pointer;">↗ В переводчик</button>
+          <button id="photoClearSelBtn" type="button" style="background:#f1f3f5; color:#333; border:none; border-radius:12px; padding:8px 12px; font-size:13px; font-weight:600; cursor:pointer;">Сброс</button>
+        </div>
+      </div>
     </div>
     
     <textarea id="inputField" placeholder="Введите китайский текст (до 3000 знаков)..." maxlength="3000"></textarea>
@@ -603,15 +625,166 @@ const photoContainer = document.getElementById("photoContainer");
 const photoPreview = document.getElementById("photoPreview");
 const photoOverlay = document.getElementById("photoOverlay");
 const closePhotoBtn = document.getElementById("closePhotoBtn");
+const modeSelectBtn = document.getElementById("modeSelectBtn");
+const modeOverlayBtn = document.getElementById("modeOverlayBtn");
+const photoSelectedOrig = document.getElementById("photoSelectedOrig");
+const photoSelectedTrans = document.getElementById("photoSelectedTrans");
+const photoSpeakBtn = document.getElementById("photoSpeakBtn");
+const photoToMainBtn = document.getElementById("photoToMainBtn");
+const photoClearSelBtn = document.getElementById("photoClearSelBtn");
+
+let currentPhotoBlocks = [];
+let selectedIndices = new Set();
+let photoViewMode = "select"; // "select" или "overlay"
+let isDraggingFinger = false;
+let translateSelectTimer = null;
 
 if (closePhotoBtn) {
   closePhotoBtn.addEventListener("click", () => {
     photoContainer.style.display = "none";
     photoOverlay.innerHTML = "";
+    selectedIndices.clear();
     if (photoInput) photoInput.value = "";
     if (cameraInput) cameraInput.value = "";
   });
 }
+
+function renderPhotoBoxes() {
+  photoOverlay.innerHTML = "";
+  currentPhotoBlocks.forEach((item, idx) => {
+    if (!item.box || item.box.length < 4) return;
+    const [ymin, xmin, ymax, xmax] = item.box;
+    const boxEl = document.createElement("div");
+    boxEl.dataset.idx = idx;
+    boxEl.style.position = "absolute";
+    boxEl.style.top = (ymin / 10) + "%";
+    boxEl.style.left = (xmin / 10) + "%";
+    boxEl.style.width = Math.max(3, (xmax - xmin) / 10) + "%";
+    boxEl.style.height = Math.max(2.5, (ymax - ymin) / 10) + "%";
+    boxEl.style.borderRadius = "4px";
+    boxEl.style.boxSizing = "border-box";
+
+    if (photoViewMode === "select") {
+      const isSel = selectedIndices.has(idx);
+      boxEl.style.background = isSel ? "rgba(33, 150, 243, 0.42)" : "rgba(255, 255, 255, 0.14)";
+      boxEl.style.border = isSel ? "2px solid #2196f3" : "1px dashed rgba(255, 255, 255, 0.65)";
+    } else {
+      boxEl.textContent = item.text || "";
+      boxEl.style.background = "rgba(255, 255, 255, 0.95)";
+      boxEl.style.color = "#111";
+      boxEl.style.padding = "1px 4px";
+      boxEl.style.fontSize = "clamp(10px, 2.6vw, 14px)";
+      boxEl.style.fontWeight = "700";
+      boxEl.style.display = "flex";
+      boxEl.style.alignItems = "center";
+      boxEl.style.overflow = "hidden";
+    }
+    photoOverlay.appendChild(boxEl);
+  });
+}
+
+function updateSelectedTranslation() {
+  if (selectedIndices.size === 0) {
+    photoSelectedOrig.textContent = "";
+    photoSelectedTrans.textContent = currentPhotoBlocks.map(b => b.text).join(" ");
+    return;
+  }
+  const sorted = Array.from(selectedIndices).sort((a, b) => a - b);
+  const origWords = sorted.map(i => currentPhotoBlocks[i].orig || currentPhotoBlocks[i].text);
+  const isCn = /[\u4e00-\u9fff]/.test(origWords.join(""));
+  const joinedOrig = isCn ? origWords.join("") : origWords.join(" ");
+  photoSelectedOrig.textContent = joinedOrig;
+  photoSelectedTrans.textContent = "Перевод...";
+
+  clearTimeout(translateSelectTimer);
+  translateSelectTimer = setTimeout(async () => {
+    const proKey = localStorage.getItem("margarita_pro_key") || "";
+    const dir = isCn ? "CN ⇄ RU" : "RU ⇄ CN";
+    const url = "/translate?text=" + encodeURIComponent(joinedOrig) + "&direction=" + encodeURIComponent(dir) + "&pro_key=" + encodeURIComponent(proKey);
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      photoSelectedTrans.textContent = data.translation;
+    } catch (e) {
+      photoSelectedTrans.textContent = sorted.map(i => currentPhotoBlocks[i].text).join(" ");
+    }
+  }, 250);
+}
+
+function selectElementAtPoint(clientX, clientY) {
+  const el = document.elementFromPoint(clientX, clientY);
+  if (el && el.dataset && el.dataset.idx !== undefined) {
+    const idx = Number(el.dataset.idx);
+    if (!selectedIndices.has(idx)) {
+      selectedIndices.add(idx);
+      renderPhotoBoxes();
+      updateSelectedTranslation();
+    }
+  }
+}
+
+photoOverlay.addEventListener("pointerdown", (e) => {
+  if (photoViewMode !== "select") return;
+  isDraggingFinger = true;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (el && el.dataset && el.dataset.idx !== undefined) {
+    const idx = Number(el.dataset.idx);
+    if (selectedIndices.has(idx) && selectedIndices.size === 1) {
+      selectedIndices.delete(idx);
+    } else {
+      selectedIndices.add(idx);
+    }
+    renderPhotoBoxes();
+    updateSelectedTranslation();
+  }
+});
+
+photoOverlay.addEventListener("pointermove", (e) => {
+  if (!isDraggingFinger || photoViewMode !== "select") return;
+  selectElementAtPoint(e.clientX, e.clientY);
+});
+
+window.addEventListener("pointerup", () => {
+  isDraggingFinger = false;
+});
+
+modeSelectBtn.addEventListener("click", () => {
+  photoViewMode = "select";
+  modeSelectBtn.style.background = "rgb(25, 118, 210)";
+  modeOverlayBtn.style.background = "rgba(255,255,255,0.2)";
+  renderPhotoBoxes();
+});
+
+modeOverlayBtn.addEventListener("click", () => {
+  photoViewMode = "overlay";
+  modeOverlayBtn.style.background = "rgb(25, 118, 210)";
+  modeSelectBtn.style.background = "rgba(255,255,255,0.2)";
+  renderPhotoBoxes();
+});
+
+photoClearSelBtn.addEventListener("click", () => {
+  selectedIndices.clear();
+  renderPhotoBoxes();
+  updateSelectedTranslation();
+});
+
+photoSpeakBtn.addEventListener("click", () => {
+  const txt = photoSelectedTrans.textContent;
+  if (!txt || txt.startsWith("⏳") || txt === "Перевод...") return;
+  const lang = /[\u4e00-\u9fff]/.test(txt) ? "zh-CN" : "ru-RU";
+  speakText(txt, lang);
+});
+
+photoToMainBtn.addEventListener("click", () => {
+  const orig = photoSelectedOrig.textContent || currentPhotoBlocks.map(b => b.orig).join(" ");
+  const trans = photoSelectedTrans.textContent;
+  inputField.value = orig;
+  autoDetectDirection(orig);
+  updateCharLimit();
+  updateOrigPinyin();
+  setOutputText(trans);
+  photoContainer.style.display = "none";
+});
 
 function handlePhotoSelect(inputEl) {
   if (inputEl.files && inputEl.files.length > 0) {
@@ -621,8 +794,6 @@ function handlePhotoSelect(inputEl) {
 
 function processImageFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
-  statusEl.textContent = "⏳ Загружаю фото...";
-  statusEl.style.color = "rgb(25, 118, 210)";
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = new Image();
@@ -641,8 +812,11 @@ function processImageFile(file) {
 
       photoPreview.src = resizedBase64;
       photoOverlay.innerHTML = "";
-      photoContainer.style.display = "block";
-      statusEl.textContent = "⏳ Перевожу текст на фото...";
+      currentPhotoBlocks = [];
+      selectedIndices.clear();
+      photoSelectedOrig.textContent = "";
+      photoSelectedTrans.textContent = "⏳ Распознаю текст на фото...";
+      photoContainer.style.display = "flex";
 
       const proKey = localStorage.getItem("margarita_pro_key") || "";
       try {
@@ -653,104 +827,14 @@ function processImageFile(file) {
         });
         const data = await res.json();
         if (data.blocks && data.blocks.length > 0) {
-          const allTexts = [];
-          data.blocks.forEach(item => {
-            if (!item.box || item.box.length < 4 || !item.text) return;
-            const [ymin, xmin, ymax, xmax] = item.box;
-            const boxH = Math.max(3, (ymax - ymin) / 10);
-            const boxW = Math.max(8, (xmax - xmin) / 10);
-            const boxEl = document.createElement("div");
-            boxEl.textContent = item.text;
-            boxEl.style.position = "absolute";
-            boxEl.style.top = (ymin / 10) + "%";
-            boxEl.style.left = (xmin / 10) + "%";
-            boxEl.style.width = Math.min(98 - (xmin / 10), boxW + 2) + "%";
-            boxEl.style.height = boxH + "%";
-            boxEl.style.background = "rgba(255, 255, 255, 0.97)";
-            boxEl.style.color = "#111";
-            boxEl.style.padding = "4px 6px";
-            boxEl.style.borderRadius = "6px";
-            boxEl.style.fontSize = "clamp(10px, 2.7vw, 14px)";
-            boxEl.style.fontWeight = "600";
-            boxEl.style.lineHeight = "1.2";
-            boxEl.style.display = "flex";
-            boxEl.style.flexWrap = "wrap";
-            boxEl.style.alignItems = "flex-start";
-            boxEl.style.alignContent = "flex-start";
-            boxEl.style.gap = "4px";
-            boxEl.style.overflowY = "auto";
-            boxEl.style.pointerEvents = "auto";
-            boxEl.style.cursor = "pointer";
-            boxEl.style.boxShadow = "0 1px 4px rgba(0,0,0,0.25)";
-            boxEl.style.textAlign = "left";
-            boxEl.title = "Нажмите, чтобы выбрать отдельное слово";
-
-            let wordsMode = false;
-            boxEl.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              if (wordsMode) return;
-              wordsMode = true;
-              const sourceText = (item.orig || item.text).trim();
-              const hasCn = /[\u4e00-\u9fff]/.test(sourceText);
-              const tokens = hasCn
-                ? sourceText.replace(/[^\u4e00-\u9fff]/g, "").split("")
-                : sourceText.split(/\s+/);
-
-              boxEl.innerHTML = "";
-              const backBtn = document.createElement("span");
-              backBtn.textContent = "🔄 Весь перевод";
-              backBtn.style.background = "rgb(255, 213, 79)";
-              backBtn.style.color = "#111";
-              backBtn.style.padding = "2px 8px";
-              backBtn.style.borderRadius = "6px";
-              backBtn.style.fontSize = "12px";
-              backBtn.style.fontWeight = "700";
-              backBtn.addEventListener("click", (eb) => {
-                eb.stopPropagation();
-                wordsMode = false;
-                boxEl.innerHTML = "";
-                boxEl.textContent = item.text;
-              });
-              boxEl.appendChild(backBtn);
-
-              tokens.forEach(tok => {
-                const cleanTok = tok.replace(/[.,!?;:«»"()]/g, "").trim();
-                if (!cleanTok) return;
-                const wordBtn = document.createElement("span");
-                wordBtn.textContent = cleanTok;
-                wordBtn.style.background = "rgb(227, 242, 253)";
-                wordBtn.style.color = "rgb(21, 101, 192)";
-                wordBtn.style.padding = "2px 6px";
-                wordBtn.style.borderRadius = "6px";
-                wordBtn.style.fontSize = "13px";
-                wordBtn.style.fontWeight = "700";
-                wordBtn.addEventListener("click", (e2) => {
-                  e2.stopPropagation();
-                  inputField.value = cleanTok;
-                  autoDetectDirection(cleanTok);
-                  updateCharLimit();
-                  doTranslate();
-                  statusEl.textContent = "🔍 Перевод слова: " + cleanTok;
-                  statusEl.style.color = "rgb(21, 101, 192)";
-                });
-                boxEl.appendChild(wordBtn);
-              });
-            });
-
-            photoOverlay.appendChild(boxEl);
-            allTexts.push(item.text);
-          });
-          
-          setOutputText(allTexts.join("\n"));
-          statusEl.textContent = "✅ Текст на фото переведён!";
-          statusEl.style.color = "rgb(46, 125, 50)";
+          currentPhotoBlocks = data.blocks;
+          renderPhotoBoxes();
+          updateSelectedTranslation();
         } else {
-          statusEl.textContent = data.error ? ("⚠️ " + data.error) : "Текст на фото не найден.";
-          statusEl.style.color = "rgb(230, 81, 0)";
+          photoSelectedTrans.textContent = data.error ? ("⚠️ " + data.error) : "Текст на фото не найден.";
         }
       } catch (err) {
-        statusEl.textContent = "❌ Ошибка при отправке фото: " + err.message;
-        statusEl.style.color = "rgb(211, 47, 47)";
+        photoSelectedTrans.textContent = "❌ Ошибка при отправке фото: " + err.message;
       }
     };
     img.src = e.target.result;
@@ -920,12 +1004,11 @@ async def translate_image_post(req: ImageTranslateRequest):
     )
 
     prompt = (
-        f"Ты визуальный OCR-переводчик. Найди на изображении АБСОЛЮТНО ВСЕ текстовые строки, абзацы, вывески и надписи (не пропускай ни одной строки). "
-        f"{target_info} Обязательно используй словарь ниже, если встречаются термины. "
-        "Разбивай длинный текст на отдельные строки или абзацы, чтобы у каждой строки были свои точные координаты рамки. "
+        f"Ты визуальный OCR-переводчик. Найди на изображении весь текст. {target_info} "
+        "Обязательно используй словарь ниже. Разбей текст на отдельные слова или короткие фразы (по 1-2 слова или иероглифа) и для каждого укажи точные координаты рамки. "
         "Верни ТОЛЬКО валидный JSON строго в таком формате без markdown и пояснений:\n"
-        '{"blocks": [{"orig": "исходный текст", "text": "перевод блока", "box": [ymin, xmin, ymax, xmax]}]}\n'
-        "где box — точные координаты прямоугольника исходного текста от 0 до 1000.\n\n"
+        '{"blocks": [{"orig": "исходное слово", "text": "перевод", "box": [ymin, xmin, ymax, xmax]}]}\n'
+        "где box — координаты рамки слова на картинке от 0 до 1000.\n\n"
         f"Словарь терминов:\n{dict_text}"
     )
 
