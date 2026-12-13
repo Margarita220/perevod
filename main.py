@@ -207,6 +207,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .status { font-size: 13px; min-height: 20px; margin-bottom: 10px; color: rgb(85, 85, 85); }
   @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255,82,82,0.6); } 70% { box-shadow: 0 0 0 14px rgba(255,82,82,0); } 100% { box-shadow: 0 0 0 0 rgba(255,82,82,0); } }
 </style>
+<script src="https://jsdelivr.net"></script>
 </head>
 <body>
 <div class="container">
@@ -797,13 +798,13 @@ function handlePhotoSelect(inputEl) {
   }
 }
 
-function processImageFile(file) {
+async function processImageFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
   const reader = new FileReader();
   reader.onload = (e) => {
     const img = new Image();
     img.onload = async () => {
-      const maxDim = 768;
+      const maxDim = 1024;
       let w = img.width, h = img.height;
       if (w > maxDim || h > maxDim) {
         if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
@@ -813,68 +814,55 @@ function processImageFile(file) {
       canvas.width = w;
       canvas.height = h;
       canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-      const resizedBase64 = canvas.toDataURL("image/jpeg", 0.80);
+      const resizedBase64 = canvas.toDataURL("image/jpeg", 0.85);
 
       photoPreview.src = resizedBase64;
       photoOverlay.innerHTML = "";
       currentPhotoBlocks = [];
       selectedIndices.clear();
       photoSelectedOrig.textContent = "";
-      photoSelectedTrans.textContent = "⏳ Распознаю текст на фото...";
+      photoSelectedTrans.textContent = "⏳ Сканирую слова на фото (первый запуск ~5 сек)...";
       photoContainer.style.display = "flex";
 
-      const proKey = localStorage.getItem("margarita_pro_key") || "";
       try {
-        const res = await fetch("/translate-image", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image_base64: resizedBase64, direction: direction, pro_key: proKey })
-        });
-        const data = await res.json();
-        if (data.blocks && data.blocks.length > 0) {
-          const wordBlocks = [];
-          data.blocks.forEach(b => {
-            if (!b.box || b.box.length < 4) return;
-            const [ymin, xmin, ymax, xmax] = b.box;
-            const origStr = (b.orig || b.text || "").trim();
-            const rawLines = origStr.split(/\n+/).filter(Boolean);
-            const estLines = Math.max(rawLines.length, Math.round((ymax - ymin) / 55));
-            let lines = rawLines;
-            if (rawLines.length === 1 && estLines > 1) {
-              const step = Math.ceil(origStr.length / estLines);
-              lines = [];
-              for (let k = 0; k < origStr.length; k += step) {
-                lines.push(origStr.slice(k, k + step).trim());
-              }
-            }
-            const lineH = (ymax - ymin) / Math.max(1, lines.length);
-            lines.forEach((lineStr, lineIdx) => {
-              const lYmin = ymin + lineIdx * lineH;
-              const lYmax = lYmin + lineH * 0.92;
-              const isCn = /[\u4e00-\u9fff]/.test(lineStr);
-              const words = isCn ? lineStr.split("") : lineStr.split(/\s+/);
-              const totalLen = Math.max(1, lineStr.length);
-              let curX = xmin;
-              words.forEach(w => {
-                if (!w) return;
-                const partW = (xmax - xmin) * (w.length / totalLen);
-                wordBlocks.push({
-                  orig: w,
-                  text: b.text,
-                  box: [Math.round(lYmin), Math.round(curX), Math.round(lYmax), Math.round(curX + partW)]
-                });
-                curX += partW + ((xmax - xmin) * (isCn ? 0 : 1 / totalLen));
-              });
-            });
+        const ocrLang = (direction === "CN ⇄ RU") ? "chi_sim+rus" : "rus+chi_sim";
+        const result = await Tesseract.recognize(canvas, ocrLang);
+        const words = (result && result.data && result.data.words) ? result.data.words : [];
+
+        const cleanBlocks = [];
+        words.forEach(item => {
+          const txt = (item.text || "").trim();
+          if (!txt || item.confidence < 35) return;
+          const b = item.bbox;
+          cleanBlocks.push({
+            orig: txt,
+            text: txt,
+            box: [
+              Math.round((b.y0 / h) * 1000),
+              Math.round((b.x0 / w) * 1000),
+              Math.round((b.y1 / h) * 1000),
+              Math.round((b.x1 / w) * 1000)
+            ]
           });
-          currentPhotoBlocks = wordBlocks.length > 0 ? wordBlocks : data.blocks;
+        });
+
+        if (cleanBlocks.length > 0) {
+          currentPhotoBlocks = cleanBlocks;
           renderPhotoBoxes();
-          updateSelectedTranslation();
+          const fullOrig = cleanBlocks.map(b => b.orig).join(" ");
+          photoSelectedOrig.textContent = "Весь текст на фото (выделите пальцем нужные слова):";
+          photoSelectedTrans.textContent = "⏳ Перевожу...";
+          const proKey = localStorage.getItem("margarita_pro_key") || "";
+          const hasCn = /[\u4e00-\u9fff]/.test(fullOrig);
+          const dir = hasCn ? "CN ⇄ RU" : "RU ⇄ CN";
+          const res = await fetch("/translate?text=" + encodeURIComponent(fullOrig) + "&direction=" + encodeURIComponent(dir) + "&pro_key=" + encodeURIComponent(proKey));
+          const data = await res.json();
+          photoSelectedTrans.textContent = data.translation || fullOrig;
         } else {
-          photoSelectedTrans.textContent = data.error ? ("⚠️ " + data.error) : "Текст на фото не найден.";
+          photoSelectedTrans.textContent = "Текст на фото не распознан. Попробуйте сделать снимок чётче.";
         }
       } catch (err) {
-        photoSelectedTrans.textContent = "❌ Ошибка при отправке фото: " + err.message;
+        photoSelectedTrans.textContent = "❌ Ошибка сканирования: " + err.message;
       }
     };
     img.src = e.target.result;
