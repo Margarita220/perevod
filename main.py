@@ -95,9 +95,15 @@ def hybrid_translate(text: str, direction: str, pro_key: str = "") -> str:
     has_chinese = bool(re.search(r'[\u4e00-\u9fff]', cleaned_text))
     direction = "CN ⇄ RU" if has_chinese else "RU ⇄ CN"
     clean_key = pro_key.strip()
-    is_pro = clean_key in PRO_KEYS
-    dict_filename = PRO_KEYS[clean_key] if is_pro else "dictionary.csv"
-    pairs = load_dictionary_pairs(dict_filename)
+    if clean_key in PRO_KEYS:
+        files = PRO_KEYS[clean_key]
+        if isinstance(files, str):
+            files = [files]
+        pairs = []
+        for fname in files:
+            pairs.extend(load_dictionary_pairs(fname))
+    else:
+        pairs = load_dictionary_pairs("dictionary.csv")
     match_clean = cleaned_text.lower()
 
     if direction == "CN ⇄ RU":
