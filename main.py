@@ -233,8 +233,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <button id="closePhotoBtn" type="button" style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.65); color:#fff; border:none; border-radius:50%; width:30px; height:30px; font-size:16px; cursor:pointer;">✕</button>
     </div>
     
-    <textarea id="inputField" maxlength="3000" placeholder="Введите китайский текст (до 3000 знаков)..."></textarea>
-    <div id="counter" class="counter">0/3000</div>
+    <textarea id="inputField" placeholder="Введите китайский текст (до 3000 знаков)..." maxlength="3000"></textarea>
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-top:4px; margin-bottom:14px;">
+      <div id="origPinyin" style="font-size:14px; color:#7a828e; text-align:left; line-height:1.35; flex:1;"></div>
+      <div id="counter" class="counter" style="margin:0; white-space:nowrap;">0/3000</div>
+    </div>
 
     <div class="actions">
       <button id="transBtn" class="trans-btn">文A Перевести</button>
@@ -243,7 +246,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
 
     <div id="status" class="status"></div>
-    <textarea id="outputField" readonly placeholder="Результат перевода..."></textarea>
+    <div id="outputField" style="width:100%; min-height:120px; padding:14px; border:1.5px solid rgb(208, 215, 222); border-radius:14px; font-size:18px; line-height:1.45; background:rgb(248, 250, 252); color:rgb(51, 51, 51); text-align:left; white-space:pre-wrap; word-break:break-word;"><span style="color:#9aa3af;">Перевод появится здесь...</span></div>
     <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px;">
       <button id="speakOrigBtn" class="copy-btn">🔊 Озвучить оригинал</button>
       <button id="speakTransBtn" class="copy-btn">🔊 Озвучить перевод</button>
@@ -320,6 +323,49 @@ const dirBtn = document.getElementById("dirBtn");
 const inputField = document.getElementById("inputField");
 const outputField = document.getElementById("outputField");
 const counter = document.getElementById("counter");
+const origPinyin = document.getElementById("origPinyin");
+
+function setOutputText(text) {
+  if (!text) {
+    outputField.dataset.raw = "";
+    outputField.innerHTML = '<span style="color:#9aa3af;">Перевод появится здесь...</span>';
+    return;
+  }
+  outputField.dataset.raw = text;
+  const pyMatch = text.match(/^(.*)\n(\([^)]+\))$/s);
+  if (pyMatch) {
+    outputField.innerHTML = "";
+    const mainSpan = document.createElement("div");
+    mainSpan.textContent = pyMatch[1];
+    const pySpan = document.createElement("div");
+    pySpan.textContent = pyMatch[2];
+    pySpan.style.color = "#7a828e";
+    pySpan.style.fontSize = "15px";
+    pySpan.style.marginTop = "4px";
+    outputField.appendChild(mainSpan);
+    outputField.appendChild(pySpan);
+  } else {
+    outputField.textContent = text;
+  }
+}
+
+let pinyinTimer = null;
+function updateOrigPinyin() {
+  const val = inputField.value.trim();
+  if (!val || !/[\u4e00-\u9fff]/.test(val)) {
+    origPinyin.textContent = "";
+    return;
+  }
+  clearTimeout(pinyinTimer);
+  pinyinTimer = setTimeout(async () => {
+    try {
+      const res = await fetch("/pinyin?text=" + encodeURIComponent(val));
+      const data = await res.json();
+      origPinyin.textContent = data.pinyin ? "(" + data.pinyin + ")" : "";
+    } catch (e) {}
+  }, 250);
+}
+
 const transBtn = document.getElementById("transBtn");
 const micCnBtn = document.getElementById("micCnBtn");
 const micRuBtn = document.getElementById("micRuBtn");
@@ -402,7 +448,7 @@ speakOrigBtn.addEventListener("click", () => {
 
 speakTransBtn.addEventListener("click", () => {
   const lang = (direction === "CN ⇄ RU") ? "ru-RU" : "zh-CN";
-  speakText(outputField.value, lang);
+ speakText(outputField.dataset.raw || "", lang);
 });
 
 function autoDetectDirection(text) {
@@ -424,10 +470,11 @@ function autoDetectDirection(text) {
 inputField.addEventListener("input", () => {
   autoDetectDirection(inputField.value);
   updateCharLimit();
+  updateOrigPinyin();
 });
 copyBtn.addEventListener("click", () => {
-  if (!outputField.value) return;
-  navigator.clipboard.writeText(outputField.value);
+  if (!outputField.dataset.raw) return;
+  navigator.clipboard.writeText(outputField.dataset.raw);
   const oldText = copyBtn.textContent;
   copyBtn.textContent = "✅ Скопировано!";
   setTimeout(() => { copyBtn.textContent = oldText; }, 1500);
@@ -445,18 +492,19 @@ dirBtn.addEventListener("click", () => {
   }
 
   const oldInput = inputField.value.trim();
-  const oldOutput = outputField.value.trim();
+  const oldOutput = (outputField.dataset.raw || "").trim();
 
   if (oldOutput && oldOutput !== "Перевод..." && !oldOutput.startsWith("Ошибка")) {
     const cleanOutput = (direction === "CN ⇄ RU") ? oldOutput.split("\n(")[0].trim() : oldOutput;
     inputField.value = cleanOutput;
-    outputField.value = oldInput;
+    setOutputText(oldInput);
     updateCharLimit();
     doTranslate();
   } else {
     inputField.value = oldOutput;
-    outputField.value = oldInput;
+    setOutputText(oldInput);
     updateCharLimit();
+    updateOrigPinyin();
   }
   statusEl.textContent = "";
 });
@@ -464,23 +512,23 @@ dirBtn.addEventListener("click", () => {
 async function doTranslate() {
   const text = inputField.value.trim();
   if (!text) {
-    outputField.value = "";
+    setOutputText("");
     return;
   }
-  outputField.value = "Перевод...";
+  setOutputText("Перевод...");
   const proKey = localStorage.getItem("margarita_pro_key") || "";
   const url = "/translate?text=" + encodeURIComponent(text) + "&direction=" + encodeURIComponent(direction) + "&pro_key=" + encodeURIComponent(proKey);
   for (let i = 0; i < 3; i++) {
     try {
       const res = await fetch(url);
       const data = await res.json();
-      outputField.value = data.translation;
+      setOutputText(data.translation);
       return;
     } catch (e) {
       await new Promise(r => setTimeout(r, 700));
     }
   }
-  outputField.value = "Ошибка соединения с сервером.";
+  setOutputText("Ошибка соединения с сервером.");
 }
 
 transBtn.addEventListener("click", doTranslate);
@@ -525,6 +573,7 @@ function startVoiceInput(targetDir, btnEl) {
     }
     inputField.value = transcript;
     updateCharLimit();
+    updateOrigPinyin();
   };
   recognition.onerror = (event) => {
     statusEl.textContent = "⚠️ Ошибка микрофона: " + event.error;
@@ -691,8 +740,8 @@ function processImageFile(file) {
             photoOverlay.appendChild(boxEl);
             allTexts.push(item.text);
           });
-
-          outputField.value = allTexts.join("\n");
+          
+          setOutputText(allTexts.join("\n"));
           statusEl.textContent = "✅ Текст на фото переведён!";
           statusEl.style.color = "rgb(46, 125, 50)";
         } else {
@@ -846,6 +895,10 @@ async def translate_get(text: str, direction: str, pro_key: str = ""):
 async def translate_post(req: TranslateRequest):
     result = hybrid_translate(req.text, req.direction, req.pro_key)
     return {"translation": result}
+    
+@app.get("/pinyin")
+async def pinyin_get(text: str = ""):
+    return {"pinyin": get_pinyin(text.strip())}
 
 class ImageTranslateRequest(BaseModel):
     image_base64: str
