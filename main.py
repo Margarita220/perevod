@@ -831,7 +831,7 @@ async def translate_image_post(req: ImageTranslateRequest):
     pairs = load_dictionary_pairs(dict_filename)
     dict_text = "\n".join([f"- {cn} = {ru}" for cn, ru in pairs])
 
-       target_info = (
+    target_info = (
         "Переводи весь найденный текст на РУССКИЙ язык (без пиньиня)."
         if req.direction == "CN ⇄ RU"
         else "Переводи весь найденный текст на УПРОЩЁННЫЙ КИТАЙСКИЙ язык (без пиньиня)."
