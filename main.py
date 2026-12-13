@@ -1044,14 +1044,12 @@ async def translate_image_post(req: ImageTranslateRequest):
     )
 
     prompt = (
-            prompt = (
         f"Ты визуальный OCR-переводчик. {target_info} Обязательно используй словарь ниже. "
         "ВАЖНО: НИКОГДА не объединяй несколько строк в один блок! Каждая визуальная строчка текста на фото должна быть ОТДЕЛЬНЫМ элементом в списке blocks со своими точными координатами [ymin, xmin, ymax, xmax] по высоте этой одной строки. "
         "Верни ТОЛЬКО валидный JSON строго в таком формате без markdown:\n"
         '{"blocks": [{"orig": "текст одной строки", "text": "перевод этой строки", "box": [ymin, xmin, ymax, xmax]}]}\n\n'
         f"Словарь терминов:\n{dict_text}"
     )
-
     try:
         response = client.chat.completions.create(
             model=MODEL_NAME,
