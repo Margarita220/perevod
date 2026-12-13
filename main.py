@@ -471,10 +471,22 @@ dirBtn.addEventListener("click", () => {
     dirBtn.textContent = "⇄ Китайский ⇄ Русский";
     inputField.placeholder = "Введите китайский текст...";
   }
-  inputField.value = "";
-  outputField.value = "";
+
+  const oldInput = inputField.value.trim();
+  const oldOutput = outputField.value.trim();
+
+  if (oldOutput && oldOutput !== "Перевод..." && !oldOutput.startsWith("Ошибка")) {
+    const cleanOutput = (direction === "CN ⇄ RU") ? oldOutput.split("\\n(")[0].trim() : oldOutput;
+    inputField.value = cleanOutput;
+    outputField.value = oldInput;
+    updateCharLimit();
+    doTranslate();
+  } else {
+    inputField.value = oldOutput;
+    outputField.value = oldInput;
+    updateCharLimit();
+  }
   statusEl.textContent = "";
-  updateCharLimit();
 });
 
 async function doTranslate() {
