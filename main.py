@@ -647,22 +647,67 @@ function processImageFile(file) {
             boxEl.style.top = (ymin / 10) + "%";
             boxEl.style.left = (xmin / 10) + "%";
             boxEl.style.width = Math.min(98 - (xmin / 10), boxW + 2) + "%";
-            boxEl.style.minHeight = boxH + "%";
+            boxEl.style.height = boxH + "%";
             boxEl.style.background = "rgba(255, 255, 255, 0.97)";
             boxEl.style.color = "#111";
-            boxEl.style.padding = "2px 4px";
-            boxEl.style.borderRadius = "4px";
+            boxEl.style.padding = "4px 6px";
+            boxEl.style.borderRadius = "6px";
             boxEl.style.fontSize = "clamp(10px, 2.7vw, 14px)";
             boxEl.style.fontWeight = "600";
-            boxEl.style.lineHeight = "1.18";
+            boxEl.style.lineHeight = "1.2";
             boxEl.style.display = "flex";
-            boxEl.style.alignItems = "center";
+            boxEl.style.flexWrap = "wrap";
+            boxEl.style.alignItems = "flex-start";
+            boxEl.style.alignContent = "flex-start";
+            boxEl.style.gap = "4px";
+            boxEl.style.overflowY = "auto";
+            boxEl.style.pointerEvents = "auto";
+            boxEl.style.cursor = "pointer";
             boxEl.style.boxShadow = "0 1px 4px rgba(0,0,0,0.25)";
             boxEl.style.textAlign = "left";
-            boxEl.style.wordBreak = "break-word";
+            boxEl.title = "Нажмите, чтобы выбрать отдельное слово";
+
+            let wordsMode = false;
+            boxEl.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              if (wordsMode) return;
+              wordsMode = true;
+              const sourceText = (item.orig || item.text).trim();
+              const hasCn = /[\u4e00-\u9fff]/.test(sourceText);
+              // Разбиваем китайский по иероглифам, а русский по словам
+              const tokens = hasCn
+                ? sourceText.replace(/[^\u4e00-\u9fff]/g, "").split("")
+                : sourceText.split(/\s+/);
+
+              boxEl.innerHTML = "";
+              tokens.forEach(tok => {
+                const cleanTok = tok.replace(/[.,!?;:«»"()]/g, "").trim();
+                if (!cleanTok) return;
+                const wordBtn = document.createElement("span");
+                wordBtn.textContent = cleanTok;
+                wordBtn.style.background = "rgb(227, 242, 253)";
+                wordBtn.style.color = "rgb(21, 101, 192)";
+                wordBtn.style.padding = "2px 6px";
+                wordBtn.style.borderRadius = "6px";
+                wordBtn.style.fontSize = "13px";
+                wordBtn.style.fontWeight = "700";
+                wordBtn.addEventListener("click", (e2) => {
+                  e2.stopPropagation();
+                  inputField.value = cleanTok;
+                  autoDetectDirection(cleanTok);
+                  updateCharLimit();
+                  doTranslate();
+                  statusEl.textContent = "🔍 Перевод слова: " + cleanTok;
+                  statusEl.style.color = "rgb(21, 101, 192)";
+                });
+                boxEl.appendChild(wordBtn);
+              });
+            });
+
             photoOverlay.appendChild(boxEl);
             allTexts.push(item.text);
           });
+
           outputField.value = allTexts.join("\n");
           statusEl.textContent = "✅ Текст на фото переведён!";
           statusEl.style.color = "rgb(46, 125, 50)";
@@ -842,7 +887,7 @@ async def translate_image_post(req: ImageTranslateRequest):
         f"{target_info} Обязательно используй словарь ниже, если встречаются термины. "
         "Разбивай длинный текст на отдельные строки или абзацы, чтобы у каждой строки были свои точные координаты рамки. "
         "Верни ТОЛЬКО валидный JSON строго в таком формате без markdown и пояснений:\n"
-        '{"blocks": [{"text": "перевод блока", "box": [ymin, xmin, ymax, xmax]}]}\n'
+        '{"blocks": [{"orig": "исходный текст", "text": "перевод блока", "box": [ymin, xmin, ymax, xmax]}]}\n'
         "где box — точные координаты прямоугольника исходного текста от 0 до 1000.\n\n"
         f"Словарь терминов:\n{dict_text}"
     )
