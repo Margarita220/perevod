@@ -310,7 +310,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <div style="text-align:left; background:rgb(248, 250, 252); padding:16px; border-radius:14px; border:1.5px solid rgb(208, 215, 222);">
         <div id="revTitle" style="font-weight:700; font-size:16px; margin-bottom:8px; color:#111;">⭐ Отзывы и оценки пользователей</div>
         <div id="revDesc" style="font-size:14px; color:#555; margin-bottom:14px; line-height:1.4;">Ознакомьтесь с реальными отзывами пользователей и результатами тестирования переводчика или оставьте свой отзыв.</div>
-        <a href="https://yandex.ru" id="reviewsLink" target="_blank" style="display:block; text-align:center; background:rgb(25, 118, 210); color:#fff; text-decoration:none; padding:12px 16px; border-radius:12px; font-weight:700; font-size:15px;">📂 Открыть отзывы на Яндекс Диске</a>
+        <a href="https://disk.yandex.ru/i/urd6oP05FFBKiQ" id="reviewsLink" target="_blank" style="display:block; text-align:center; background:rgb(25, 118, 210); color:#fff; text-decoration:none; padding:12px 16px; border-radius:12px; font-weight:700; font-size:15px;">📂 Открыть отзывы на Яндекс Диске</a>
       </div>
     </div>
 """
