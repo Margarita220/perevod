@@ -246,7 +246,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <button id="speakOrigBtn" class="copy-btn">🔊 Озвучить оригинал</button>
       <button id="speakTransBtn" class="copy-btn">🔊 Озвучить перевод</button>
       <button id="copyBtn" class="copy-btn">📋 Скопировать</button>
+      <button id="analyzeBtn" class="copy-btn" style="background:rgb(227, 242, 253); color:rgb(21, 101, 192);">🔍 Лингвистический разбор</button>
     </div>
+    <div id="analysisBox" style="display:none; margin-top:12px; padding:14px; border-radius:14px; background:rgb(250, 252, 255); border:1.5px solid rgb(187, 222, 251); text-align:left; font-size:14px; line-height:1.5; color:rgb(34, 34, 34); white-space:pre-wrap; word-break:break-word;"></div>
   </div>
 
   <div id="tab-tariffs" class="tab-content">
@@ -503,11 +505,17 @@ dirBtn.addEventListener("click", () => {
 });
 
 async function doTranslate() {
+  const analysisBox = document.getElementById("analysisBox");
+  if (analysisBox) {
+    analysisBox.style.display = "none";
+    analysisBox.textContent = "";
+  }
   const text = inputField.value.trim();
   if (!text) {
     setOutputText("");
     return;
   }
+
   setOutputText("Перевод...");
   const proKey = localStorage.getItem("margarita_pro_key") || "";
   const url = "/translate?text=" + encodeURIComponent(text) + "&direction=" + encodeURIComponent(direction) + "&pro_key=" + encodeURIComponent(proKey);
@@ -590,6 +598,29 @@ function startVoiceInput(targetDir, btnEl) {
 
 if (micCnBtn) micCnBtn.addEventListener("click", () => startVoiceInput("CN ⇄ RU", micCnBtn));
 if (micRuBtn) micRuBtn.addEventListener("click", () => startVoiceInput("RU ⇄ CN", micRuBtn));
+const analyzeBtn = document.getElementById("analyzeBtn");
+const analysisBox = document.getElementById("analysisBox");
+if (analyzeBtn && analysisBox) {
+  analyzeBtn.addEventListener("click", async () => {
+    const text = inputField.value.trim();
+    if (!text) {
+      analysisBox.style.display = "block";
+      analysisBox.textContent = "Сначала введите текст для разбора.";
+      return;
+    }
+    analysisBox.style.display = "block";
+    analysisBox.textContent = "🔍 Выполняю лингвистический анализ...";
+    const proKey = localStorage.getItem("margarita_pro_key") || "";
+    const url = "/analyze?text=" + encodeURIComponent(text) + "&direction=" + encodeURIComponent(direction) + "&pro_key=" + encodeURIComponent(proKey);
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      analysisBox.textContent = data.analysis;
+    } catch (e) {
+      analysisBox.textContent = "Ошибка соединения при выполнении разбора.";
+    }
+  });
+}
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js");
