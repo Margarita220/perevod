@@ -722,6 +722,57 @@ async def translate_post(req: TranslateRequest):
 @app.get("/pinyin")
 async def pinyin_get(text: str = ""):
     return {"pinyin": get_pinyin(text.strip())}
+    
+def hybrid_analyze(text: str, direction: str, pro_key: str = "") -> str:
+    cleaned_text = text.strip()
+    if not cleaned_text:
+        return "Введите текст для лингвистического разбора."
+    has_chinese = bool(re.search(r'[\u4e00-\u9fff]', cleaned_text))
+    direction = "CN ⇄ RU" if has_chinese else "RU ⇄ CN"
+    clean_key = pro_key.strip()
+    if clean_key in PRO_KEYS:
+        files = PRO_KEYS[clean_key]
+        if isinstance(files, str):
+            files = [files]
+        pairs = []
+        for fname in files:
+            pairs.extend(load_dictionary_pairs(fname))
+    else:
+        pairs = load_dictionary_pairs("dictionary.csv")
+    found_terms = []
+    match_lower = cleaned_text.lower()
+    for cn_term, ru_full in pairs:
+        ru_short = next(iter(next(iter(ru_full.split("("))).split("/"))).strip().lower()
+        if cn_term.lower() in match_lower or (ru_short and ru_short in match_lower):
+            found_terms.append(f"{cn_term} — {ru_full}")
+    dict_hint = "\n".join(found_terms) if found_terms else "Точных совпадений в пользовательском словаре не найдено."
+    system_prompt = (
+        "Ты эксперт-лингвист и китаист, помогающий демонстрировать работу гибридного переводчика на защите проекта. "
+        "Сделай краткий, четкий и наглядный лингвистический разбор фразы (направление: " + direction + "). "
+        "Разбери по пунктам (используй маркированный список с эмодзи, пиши лаконично, без воды):\n"
+        "1. 📚 Термины из словаря ВЭД / сленга (опирайся на найденные совпадения ниже).\n"
+        "2. 🏮 Чэнъюи, идиомы и культурные отсылки (если есть — объясни буквальный и переносный смысл).\n"
+        "3. ⚠️ Лингвистические ловушки и грамматика (почему нельзя переводить дословно).\n"
+        "4. 🔤 Транскрипция имён и названий (система Палладия для китайских имён или фонетические иероглифы для русских, если есть имена).\n"
+        "Если какого-то явления во фразе нет — пропусти этот пункт, оставь только актуальные. Пиши на чистом русском языке, китайские примеры сопровождай пиньинем в скобках.\n\n"
+        f"Совпадения из словаря проекта:\n{dict_hint}"
+    )
+    try:
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": cleaned_text},
+            ],
+            temperature=0.3,
+        )
+        return next(iter(response.choices)).message.content.strip()
+    except Exception as e:
+        return f"Ошибка API при разборе: {e}"
+@app.get("/analyze")
+async def analyze_get(text: str, direction: str, pro_key: str = ""):
+    result = hybrid_analyze(text, direction, pro_key)
+    return {"analysis": result}
 
 if __name__ == "__main__":
     import uvicorn
