@@ -488,18 +488,17 @@ dirBtn.addEventListener("click", () => {
 
   const oldInput = inputField.value.trim();
   const oldOutput = (outputField.dataset.raw || "").trim();
-
-  if (oldOutput && oldOutput !== "Перевод..." && !oldOutput.startsWith("Ошибка")) {
-    const cleanOutput = (direction === "CN ⇄ RU") ? oldOutput.split("\n(")[0].trim() : oldOutput;
-    inputField.value = cleanOutput;
-    setOutputText(oldInput);
-    updateCharLimit();
-    doTranslate();
-  } else {
-    inputField.value = oldOutput;
-    setOutputText(oldInput);
-    updateCharLimit();
-    updateOrigPinyin();
+  const cleanOutput = (oldOutput && oldOutput !== "Перевод..." && !oldOutput.startsWith("Ошибка"))
+    ? oldOutput.split("\n(")[0].trim()
+    : "";
+  inputField.value = cleanOutput;
+  setOutputText(oldInput);
+  updateCharLimit();
+  updateOrigPinyin();
+  const analysisBox = document.getElementById("analysisBox");
+  if (analysisBox) {
+    analysisBox.style.display = "none";
+    analysisBox.textContent = "";
   }
   statusEl.textContent = "";
 });
