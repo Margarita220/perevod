@@ -18,6 +18,10 @@ PRO_KEYS = {
     "DEMO-PRO-2026": "dictionary.csv",
     "MED-PRO-2026": ["dictionary.csv", "med_dictionary.csv"]
 }
+PRO_PROFILES = {
+    "DEMO-PRO-2026": "Бизнес, ВЭД и современный сленг",
+    "MED-PRO-2026": "Медицина и рентгенология"
+}
 
 client = OpenAI(api_key=API_KEY, base_url=BASE_URL, timeout=12.0, max_retries=0)
 app = FastAPI()
@@ -378,9 +382,27 @@ function openTab(tabId, btnEl) {
   btnEl.classList.add("active");
 }
 
-function updateCharLimit() {
+async function updateCharLimit() {
   const savedKey = localStorage.getItem("margarita_pro_key") || "";
   if (savedKey) {
+    try {
+      const res = await fetch("/check_key?pro_key=" + encodeURIComponent(savedKey));
+      const data = await res.json();
+      if (data.valid) {
+        inputField.removeAttribute("maxlength");
+        counter.textContent = inputField.value.length + " (PRO без лимита)";
+        proStatus.innerHTML = "✅ Активен ключ: <b>" + savedKey + "</b><br>📂 Профиль: <b>" + data.profile + "</b>";
+        proStatus.style.color = "rgb(46, 125, 50)";
+        return;
+      } else {
+        localStorage.removeItem("margarita_pro_key");
+        proStatus.textContent = "⚠️ Ключ не найден. Используется бесплатный тариф (до 3000 знаков).";
+        proStatus.style.color = "rgb(211, 47, 47)";
+        inputField.setAttribute("maxlength", "3000");
+        counter.textContent = inputField.value.length + "/3000";
+        return;
+      }
+    } catch (e) {}
     inputField.removeAttribute("maxlength");
     counter.textContent = inputField.value.length + " (PRO без лимита)";
     proStatus.textContent = "Активен ключ: " + savedKey;
@@ -753,7 +775,7 @@ async def translate_post(req: TranslateRequest):
 @app.get("/pinyin")
 async def pinyin_get(text: str = ""):
     return {"pinyin": get_pinyin(text.strip())}
-    
+
 def hybrid_analyze(text: str, direction: str, pro_key: str = "") -> str:
     cleaned_text = text.strip()
     if not cleaned_text:
@@ -804,7 +826,14 @@ def hybrid_analyze(text: str, direction: str, pro_key: str = "") -> str:
 async def analyze_get(text: str, direction: str, pro_key: str = ""):
     result = hybrid_analyze(text, direction, pro_key)
     return {"analysis": result}
-
+@app.get("/check_key")
+async def check_key(pro_key: str = ""):
+    clean_key = pro_key.strip()
+    if clean_key in PRO_KEYS:
+        profile_name = PRO_PROFILES.get(clean_key, "Корпоративный словарь")
+        return {"valid": True, "profile": profile_name}
+    return {"valid": False, "profile": ""}
+    
 if __name__ == "__main__":
     import uvicorn
     PORT = int(os.environ.get("PORT", 8000))
