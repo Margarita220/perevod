@@ -15,7 +15,8 @@ BASE_URL = "https://api." + "proxyapi.ru/v1"
 MODEL_NAME = "gpt-4o-mini"
 
 PRO_KEYS = {
-    "DEMO-PRO-2026": "dictionary.csv"
+    "DEMO-PRO-2026": "dictionary.csv",
+    "MED-PRO-2026": ["dictionary.csv", "med_dictionary.csv"]
 }
 
 client = OpenAI(api_key=API_KEY, base_url=BASE_URL, timeout=12.0, max_retries=0)
