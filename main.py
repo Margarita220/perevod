@@ -221,13 +221,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
 <div class="container">
-  <h1>Маргарита Переводчик ИИП</h1>
-
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
+    <h1 id="appTitle" style="margin:0; text-align:left; font-size:19px;">Маргарита Переводчик ИИП</h1>
+    <div style="display:flex; background:rgb(241, 243, 245); padding:3px; border-radius:10px; flex-shrink:0;">
+      <button type="button" id="uiLangRu" onclick="setUiLang('ru')" style="border:none; background:rgb(255, 255, 255); color:rgb(21, 101, 192); font-weight:700; font-size:12px; padding:5px 8px; border-radius:8px; cursor:pointer;">RU</button>
+      <button type="button" id="uiLangZh" onclick="setUiLang('zh')" style="border:none; background:transparent; color:rgb(85, 85, 85); font-weight:700; font-size:12px; padding:5px 8px; border-radius:8px; cursor:pointer;">中文</button>
+    </div>
+  </div>
+  
   <div class="tabs">
-    <button class="tab-btn active" onclick="openTab('tab-trans', this)">Переводчик</button>
-    <button class="tab-btn" onclick="openTab('tab-tariffs', this)">Тарифы</button>
-    <button class="tab-btn" onclick="openTab('tab-pro', this)">PRO-ключ</button>
-    <button class="tab-btn" onclick="openTab('tab-reviews', this)">Отзывы</button>
+    <button id="tabBtnTrans" class="tab-btn active" onclick="openTab('tab-trans', this)">Переводчик</button>
+    <button id="tabBtnTariffs" class="tab-btn" onclick="openTab('tab-tariffs', this)">Тарифы</button>
+    <button id="tabBtnPro" class="tab-btn" onclick="openTab('tab-pro', this)">PRO-ключ</button>
+    <button id="tabBtnReviews" class="tab-btn" onclick="openTab('tab-reviews', this)">Отзывы</button>
   </div>
 
   <div id="tab-trans" class="tab-content active">
@@ -293,22 +299,20 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </div>
     <div id="tab-pro" class="tab-content">
       <div style="text-align:left; background:rgb(248, 250, 252); padding:16px; border-radius:14px; border:1.5px solid rgb(208, 215, 222); margin-bottom:14px;">
-        <div style="font-weight:700; font-size:16px; margin-bottom:8px; color:#111;">🔑 Активация корпоративного PRO-ключа</div>
-        <div style="font-size:14px; color:#555; margin-bottom:12px; line-height:1.4;">Введите персональный ключ компании, чтобы снять ограничение в 3000 знаков и подключить отраслевой словарь терминов.</div>
+        <div id="proTitle" style="font-weight:700; font-size:16px; margin-bottom:8px; color:#111;">🔑 Активация корпоративного PRO-ключа</div>
+        <div id="proDesc" style="font-size:14px; color:#555; margin-bottom:12px; line-height:1.4;">Введите персональный ключ компании, чтобы снять ограничение в 3000 знаков и подключить отраслевой словарь терминов.</div>
         <input type="text" id="proKeyInput" placeholder="Введите PRO-ключ (например, DEMO-PRO-2026)..." style="width:100%; padding:12px 14px; border:1.5px solid rgb(208, 215, 222); border-radius:12px; font-size:15px; margin-bottom:10px; box-sizing:border-box;">
-        <button type="button" onclick="saveProKey()" class="primary-btn" style="width:100%;">Активировать ключ</button>
+        <button type="button" id="proActivateBtn" onclick="saveProKey()" class="primary-btn" style="width:100%;">Активировать ключ</button>
         <div id="proStatus" style="margin-top:10px; font-size:13px; font-weight:600; color:rgb(85, 85, 85);">Сейчас используется бесплатный тариф (до 3000 знаков).</div>
       </div>
     </div>
-
     <div id="tab-reviews" class="tab-content">
       <div style="text-align:left; background:rgb(248, 250, 252); padding:16px; border-radius:14px; border:1.5px solid rgb(208, 215, 222);">
-        <div style="font-weight:700; font-size:16px; margin-bottom:8px; color:#111;">⭐ Отзывы и оценки пользователей</div>
-        <div style="font-size:14px; color:#555; margin-bottom:14px; line-height:1.4;">Ознакомьтесь с реальными отзывами пользователей и результатами тестирования переводчика или оставьте свой отзыв.</div>
-        <a href="https://disk.yandex.ru/i/urd6oP05FFBKiQ" id="reviewsLink" target="_blank" style="display:block; text-align:center; background:rgb(25, 118, 210); color:#fff; text-decoration:none; padding:12px 16px; border-radius:12px; font-weight:700; font-size:15px;">📂 Открыть отзывы на Яндекс Диске</a>
+        <div id="revTitle" style="font-weight:700; font-size:16px; margin-bottom:8px; color:#111;">⭐ Отзывы и оценки пользователей</div>
+        <div id="revDesc" style="font-size:14px; color:#555; margin-bottom:14px; line-height:1.4;">Ознакомьтесь с реальными отзывами пользователей и результатами тестирования переводчика или оставьте свой отзыв.</div>
+        <a href="https://yandex.ru" id="reviewsLink" target="_blank" style="display:block; text-align:center; background:rgb(25, 118, 210); color:#fff; text-decoration:none; padding:12px 16px; border-radius:12px; font-weight:700; font-size:15px;">📂 Открыть отзывы на Яндекс Диске</a>
       </div>
     </div>
-  </div>
 """
 
 
@@ -643,6 +647,107 @@ if (analyzeBtn && analysisBox) {
     }
   });
 }
+
+const UI_DICT = {
+  ru: {
+    appTitle: "Маргарита Переводчик ИИП",
+    tabTrans: "Переводчик",
+    tabTariffs: "Тарифы",
+    tabPro: "PRO-ключ",
+    tabReviews: "Отзывы",
+    dirCnRu: "⇄ Китайский ⇄ Русский",
+    dirRuCn: "⇄ Русский ⇄ Китайский",
+    phCn: "Введите китайский текст (до 3000 знаков)...",
+    phRu: "Введите русский текст...",
+    transBtn: "文A Перевести",
+    outPlaceholder: "Перевод появится здесь...",
+    speakOrig: "🔊 Озвучить оригинал",
+    speakTrans: "🔊 Озвучить перевод",
+    copyBtn: "📋 Скопировать",
+    analyzeBtn: "🔍 Лингвистический разбор",
+    proTitle: "🔑 Активация корпоративного PRO-ключа",
+    proDesc: "Введите персональный ключ компании, чтобы снять ограничение в 3000 знаков и подключить отраслевой словарь терминов.",
+    proPh: "Введите PRO-ключ (например, DEMO-PRO-2026)...",
+    proBtn: "Активировать ключ",
+    revTitle: "⭐ Отзывы и оценки пользователей",
+    revDesc: "Ознакомьтесь с реальными отзывами пользователей и результатами тестирования переводчика или оставьте свой отзыв.",
+    revLink: "📂 Открыть отзывы на Яндекс Диске"
+  },
+  zh: {
+    appTitle: "玛格丽特 AI 翻译官",
+    tabTrans: "翻译",
+    tabTariffs: "套餐价格",
+    tabPro: "PRO 密钥",
+    tabReviews: "用户评价",
+    dirCnRu: "⇄ 中文 ⇄ 俄语",
+    dirRuCn: "⇄ 俄语 ⇄ 中文",
+    phCn: "请输入中文内容（最多 3000 字）...",
+    phRu: "请输入俄语内容...",
+    transBtn: "文A 立即翻译",
+    outPlaceholder: "翻译结果将显示在这里...",
+    speakOrig: "🔊 朗读原文",
+    speakTrans: "🔊 朗读译文",
+    copyBtn: "📋 复制译文",
+    analyzeBtn: "🔍 语言深度解析",
+    proTitle: "🔑 激活企业 PRO 密钥",
+    proDesc: "输入专属企业密钥，解除 3000 字长度限制并加载行业专业词库（如外贸、医疗放射科等）。",
+    proPh: "请输入 PRO 密钥（例如 MED-PRO-2026）...",
+    proBtn: "激活密钥",
+    revTitle: "⭐ 用户评价与测试反馈",
+    revDesc: "查看真实用户评价与翻译测试结果，或留下您的宝贵建议。",
+    revLink: "📂 在 Yandex Disk 查看评价"
+  }
+};
+let currentUiLang = localStorage.getItem("margarita_ui_lang") || (navigator.language && navigator.language.toLowerCase().startsWith("zh") ? "zh" : "ru");
+function setUiLang(lang) {
+  currentUiLang = lang;
+  localStorage.setItem("margarita_ui_lang", lang);
+  const t = UI_DICT[lang] || UI_DICT.ru;
+  const btnRu = document.getElementById("uiLangRu");
+  const btnZh = document.getElementById("uiLangZh");
+  if (btnRu && btnZh) {
+    btnRu.style.background = (lang === "ru") ? "rgb(255, 255, 255)" : "transparent";
+    btnRu.style.color = (lang === "ru") ? "rgb(21, 101, 192)" : "rgb(85, 85, 85)";
+    btnZh.style.background = (lang === "zh") ? "rgb(255, 255, 255)" : "transparent";
+    btnZh.style.color = (lang === "zh") ? "rgb(21, 101, 192)" : "rgb(85, 85, 85)";
+  }
+  const mapText = {
+    appTitle: t.appTitle,
+    tabBtnTrans: t.tabTrans,
+    tabBtnTariffs: t.tabTariffs,
+    tabBtnPro: t.tabPro,
+    tabBtnReviews: t.tabReviews,
+    transBtn: t.transBtn,
+    speakOrigBtn: t.speakOrig,
+    speakTransBtn: t.speakTrans,
+    copyBtn: t.copyBtn,
+    analyzeBtn: t.analyzeBtn,
+    proTitle: t.proTitle,
+    proDesc: t.proDesc,
+    proActivateBtn: t.proBtn,
+    revTitle: t.revTitle,
+    revDesc: t.revDesc,
+    reviewsLink: t.revLink
+  };
+  for (const id in mapText) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = mapText[id];
+  }
+  if (proKeyInput) proKeyInput.placeholder = t.proPh;
+  if (direction === "CN ⇄ RU") {
+    dirBtn.textContent = t.dirCnRu;
+    inputField.placeholder = t.phCn;
+  } else {
+    dirBtn.textContent = t.dirRuCn;
+    inputField.placeholder = t.phRu;
+  }
+  if (!outputField.dataset.raw) {
+    outputField.innerHTML = '<span style="color:#9aa3af;">' + t.outPlaceholder + '</span>';
+  }
+}
+window.addEventListener("DOMContentLoaded", () => {
+  setUiLang(currentUiLang);
+});
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js");
